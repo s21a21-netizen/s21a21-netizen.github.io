@@ -149,6 +149,17 @@
       align-items: center;
       overflow-x: auto;
     }
+    .ad-sp {
+      display: none;
+    }
+    @media (max-width: 900px) {
+      .ad-pc {
+        display: none;
+      }
+      .ad-sp {
+        display: inline-block;
+      }
+    }
   </style>
 </head>
 <body>
@@ -236,8 +247,18 @@
   <!-- Dynamic DO!.jp 広告エリア -->
   <footer class="ad-footer">
     <script src="https://ad.ddo.jp/ddojp_ad.js"></script>
-    <span id="ddo_ad_area_728x90"></span>
-    <script>ddo_jp_ad('ryo-suke.ddo.jp', 0, 'ddo_ad_area_728x90')</script>
+    <span id="ddo_ad_area_728x90" class="ad-pc"></span>
+    <script>
+      if (window.innerWidth > 900) {
+        ddo_jp_ad('ryo-suke.ddo.jp', 0, 'ddo_ad_area_728x90');
+      }
+    </script>
+    <span id="ddo_ad_area_320x50sp" class="ad-sp"></span>
+    <script>
+      if (window.innerWidth <= 900) {
+        ddo_jp_ad('ryo-suke.ddo.jp', 2, 'ddo_ad_area_320x50sp');
+      }
+    </script>
   </footer>
 
 </body>
