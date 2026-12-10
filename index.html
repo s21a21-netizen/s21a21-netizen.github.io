@@ -128,14 +128,26 @@
 
     .bottom-banner {
       max-width: 1100px;
-      margin: 40px auto;
-      padding: 0 20px 60px;
+      margin: 40px auto 24px;
+      padding: 0 20px;
     }
     .bottom-banner p {
       font-size: 1.2rem;
       font-weight: 700;
       color: #111827;
       line-height: 1.5;
+    }
+
+    /* 広告エリア用スタイル */
+    .ad-footer {
+      max-width: 1100px;
+      margin: 0 auto 40px;
+      padding: 20px;
+      border-top: 1px solid #e5e7eb;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow-x: auto;
     }
   </style>
 </head>
@@ -220,6 +232,13 @@
   <div class="bottom-banner">
     <p>これらすべて人工知能によって作られた物です（リンクのやつは全部うちがやってるけどね）<br>気に入ってくれたらうれしいとのことです！</p>
   </div>
+
+  <!-- Dynamic DO!.jp 広告エリア -->
+  <footer class="ad-footer">
+    <script src="https://ad.ddo.jp/ddojp_ad.js"></script>
+    <span id="ddo_ad_area_728x90"></span>
+    <script>ddo_jp_ad('ryo-suke.ddo.jp', 0, 'ddo_ad_area_728x90')</script>
+  </footer>
 
 </body>
 </html>
