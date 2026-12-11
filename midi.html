@@ -3,521 +3,370 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>All-in-One Retro MIDI Player (Real PCM GS)</title>
-  <script src="https://cdn.jsdelivr.net/npm/@tonejs/midi"></script>
-  <!-- 本物のGM/GS波形音源を鳴らすWebAudioFont -->
-  <script src="https://surikov.github.io/webaudiofont/npm/dist/WebAudioFontPlayer.js"></script>
+  <title>MS GS Wavetable Web MIDI Player</title>
   <style>
     :root {
-      --bg-color: #111;
-      --panel-bg: #000;
-      --text-color: #0f0;
-      --border-color: #0f0;
-      --accent-color: #0f0;
+      --bg-color: #008080;
+      --panel-bg: #c0c0c0;
+      --text-color: #000;
+      --border-light: #ffffff;
+      --border-dark: #808080;
+      --accent-color: #000080;
     }
 
     body {
       background-color: var(--bg-color);
       color: var(--text-color);
-      font-family: 'Courier New', monospace, sans-serif;
+      font-family: 'MS UI Gothic', 'Tahoma', sans-serif;
       display: flex;
       justify-content: center;
       align-items: center;
       min-height: 100vh;
       margin: 0;
-      transition: background-color 0.2s, color 0.2s;
     }
 
-    body.theme-8bit {
-      --bg-color: #111; --panel-bg: #000; --text-color: #0f0; --border-color: #0f0; --accent-color: #0f0;
-      font-family: 'Courier New', monospace;
-    }
-    body.theme-ms {
-      --bg-color: #008080; --panel-bg: #c0c0c0; --text-color: #000; --border-color: #808080; --accent-color: navy;
-      font-family: 'Tahoma', sans-serif;
-    }
-    body.theme-xg {
-      --bg-color: #1a1a24; --panel-bg: #0d1117; --text-color: #00d0ff; --border-color: #00d0ff; --accent-color: #00d0ff;
-      font-family: 'Arial', sans-serif;
-    }
-    body.theme-sc88 {
-      --bg-color: #222; --panel-bg: #333; --text-color: #00ff66; --border-color: #111; --accent-color: #00ff66;
-      font-family: 'Segoe UI', sans-serif;
-    }
-
-    .main-container {
+    .window {
       background: var(--panel-bg);
-      border: 4px solid var(--border-color);
-      padding: 20px;
+      border-top: 2px solid var(--border-light);
+      border-left: 2px solid var(--border-light);
+      border-right: 2px solid var(--border-dark);
+      border-bottom: 2px solid var(--border-dark);
+      padding: 4px;
       width: 480px;
       max-width: 95vw;
-      box-shadow: 0 0 20px rgba(0,0,0,0.8);
-      border-radius: 8px;
-      box-sizing: border-box;
+      box-shadow: 2px 2px 6px rgba(0,0,0,0.5);
     }
 
-    .tab-group {
-      display: flex;
-      gap: 4px;
-      margin-bottom: 15px;
-      border-bottom: 2px solid var(--border-color);
-      padding-bottom: 8px;
-    }
-    .tab-btn {
-      flex: 1;
-      background: rgba(255,255,255,0.1);
-      color: var(--text-color);
-      border: 1px solid var(--border-color);
-      padding: 6px;
-      cursor: pointer;
-      font-size: 11px;
+    .title-bar {
+      background: linear-gradient(90deg, #000080, #1084d0);
+      color: #fff;
       font-weight: bold;
-    }
-    .tab-btn.active {
-      background: var(--accent-color);
-      color: #000;
-    }
-
-    .display-panel {
-      background: rgba(0,0,0,0.5);
-      border: 2px inset var(--border-color);
-      padding: 10px;
-      margin-bottom: 15px;
-    }
-    .status-text {
-      font-weight: bold;
-      margin-bottom: 5px;
       font-size: 13px;
+      padding: 4px 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .content { padding: 8px; }
+
+    .lcd-panel {
+      background: #001810;
+      color: #33ff88;
+      font-family: 'Courier New', monospace;
+      border-top: 2px solid var(--border-dark);
+      border-left: 2px solid var(--border-dark);
+      border-right: 2px solid var(--border-light);
+      border-bottom: 2px solid var(--border-light);
+      padding: 10px;
+      margin-bottom: 12px;
+    }
+
+    .status-line {
+      font-size: 13px;
+      font-weight: bold;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      margin-bottom: 4px;
+    }
+
+    .sub-line {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #88ffcc;
     }
 
     .meters {
       display: flex;
       gap: 3px;
-      height: 40px;
+      height: 42px;
       align-items: flex-end;
-      margin-top: 8px;
+      margin-top: 10px;
     }
-    .meter-bar { flex: 1; background: rgba(255,255,255,0.05); height: 100%; display: flex; align-items: flex-end; }
-    .meter-fill { width: 100%; background: var(--accent-color); height: 0%; will-change: height; }
+    .meter-bar {
+      flex: 1;
+      background: rgba(51, 255, 136, 0.12);
+      height: 100%;
+      display: flex;
+      align-items: flex-end;
+    }
+    .meter-fill {
+      width: 100%;
+      background: #33ff88;
+      height: 0%;
+      transition: height 0.05s linear;
+    }
 
-    .controls-row { display: flex; gap: 8px; margin: 10px 0; }
-    button.ctrl-btn {
-      background: rgba(255,255,255,0.1);
-      color: var(--text-color);
-      border: 2px solid var(--border-color);
-      padding: 8px;
-      cursor: pointer;
+    .file-row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .win-btn {
+      background: var(--panel-bg);
+      color: #000;
+      border-top: 2px solid var(--border-light);
+      border-left: 2px solid var(--border-light);
+      border-right: 2px solid var(--border-dark);
+      border-bottom: 2px solid var(--border-dark);
+      padding: 6px 10px;
+      font-size: 12px;
       font-weight: bold;
+      cursor: pointer;
+      text-align: center;
       flex: 1;
     }
-    button.ctrl-btn:hover:not(:disabled) { background: var(--accent-color); color: #000; }
-    button.ctrl-btn:disabled { opacity: 0.3; cursor: not-allowed; }
-
-    .file-input-label {
-      display: block;
-      text-align: center;
-      border: 2px dashed var(--border-color);
-      padding: 8px;
-      cursor: pointer;
-      margin-bottom: 12px;
-      font-size: 12px;
+    .win-btn:active:not(:disabled) {
+      border-top: 2px solid var(--border-dark);
+      border-left: 2px solid var(--border-dark);
+      border-right: 2px solid var(--border-light);
+      border-bottom: 2px solid var(--border-light);
     }
+    .win-btn:disabled {
+      color: #777;
+      cursor: not-allowed;
+    }
+
     input[type="file"] { display: none; }
 
-    .seek-area, .vol-area { display: flex; align-items: center; gap: 10px; font-size: 12px; margin-top: 8px; }
-    input[type="range"] { flex: 1; accent-color: var(--accent-color); cursor: pointer; }
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      margin: 8px 0;
+    }
+    input[type="range"] { flex: 1; cursor: pointer; }
   </style>
 </head>
-<body class="theme-ms">
+<body>
 
-<div class="main-container">
-  <div class="tab-group">
-    <button class="tab-btn" onclick="switchTheme('8bit', 0)">8-BIT</button>
-    <button class="tab-btn active" onclick="switchTheme('ms', 1)">MS GS (PCM)</button>
-    <button class="tab-btn" onclick="switchTheme('xg', 2)">YAMAHA XG</button>
-    <button class="tab-btn" onclick="switchTheme('sc88', 3)">ROLAND SC-88</button>
+<div class="window">
+  <div class="title-bar">
+    <span>Microsoft GS Wavetable MIDI Player (.SF2)</span>
+    <span>[GS]</span>
   </div>
 
-  <label class="file-input-label">
-    [ SELECT MIDI FILE ]
-    <input type="file" id="fileInput" accept=".mid,.midi">
-  </label>
-
-  <div class="display-panel">
-    <div class="status-text" id="statusText">SYSTEM READY (GS PCM ENGINE)</div>
-    <div style="display:flex; justify-content:space-between; font-size:12px; margin-top:4px;">
-      <span>TIME:</span>
-      <span id="timeDisplay">00:00 / 00:00</span>
+  <div class="content">
+    <div class="lcd-panel">
+      <div class="status-line" id="statusText">INITIALIZING ENGINE...</div>
+      <div class="sub-line">
+        <span id="sfStatus">SF2: Loading microsoft_gm_4.sf2...</span>
+        <span id="timeDisplay">00:00 / 00:00</span>
+      </div>
+      <div class="meters" id="meterContainer"></div>
     </div>
-    <div class="meters" id="meterContainer"></div>
-  </div>
 
-  <div class="seek-area">
-    <input type="range" id="seekBar" min="0" max="100" value="0" disabled>
-  </div>
+    <div class="file-row">
+      <label class="win-btn">
+        LOAD MIDI (.mid)
+        <input type="file" id="midiInput" accept=".mid,.midi">
+      </label>
+      <label class="win-btn">
+        LOAD SF2 (.sf2)
+        <input type="file" id="sf2Input" accept=".sf2">
+      </label>
+    </div>
 
-  <div class="controls-row">
-    <button class="ctrl-btn" id="btnPlay" disabled>PLAY</button>
-    <button class="ctrl-btn" id="btnPause" disabled>PAUSE</button>
-    <button class="ctrl-btn" id="btnStop" disabled>STOP</button>
-  </div>
+    <div class="slider-row">
+      <span>SEEK:</span>
+      <input type="range" id="seekBar" min="0" max="1000" value="0" disabled>
+    </div>
 
-  <div class="vol-area">
-    <label>VOLUME:</label>
-    <input type="range" id="volBar" min="0" max="1" step="0.01" value="0.8">
+    <div class="file-row">
+      <button class="win-btn" id="btnPlay" disabled>PLAY</button>
+      <button class="win-btn" id="btnPause" disabled>PAUSE</button>
+      <button class="win-btn" id="btnStop" disabled>STOP</button>
+    </div>
+
+    <div class="slider-row">
+      <span>VOL:</span>
+      <input type="range" id="volBar" min="0" max="1" step="0.01" value="0.85">
+    </div>
   </div>
 </div>
 
-<script>
-let currentMode = 'ms';
-let audioCtx = null, masterGain = null, wafPlayer = null;
-let parsedMidi = null;
-let flatNotes = [];
-let noteCursor = 0;
-let loadedInstruments = {}; // ロード済みPCM音色キャッシュ
-let loadedDrums = {};       // ロード済みドラム波形キャッシュ
+<script type="module">
+  import { WorkletSynthesizer, Sequencer } from "https://cdn.jsdelivr.net/npm/spessasynth_lib@4.0.21/+esm";
 
-let isPlaying = false, isPaused = false, pauseOffset = 0, startTime = 0;
-let activeOscs = [];
-let schedulerId = null, animFrameId = null;
-let lastTimeSec = -1;
-const chLevels = new Float32Array(16);
-const chFills = [];
+  const statusText = document.getElementById("statusText");
+  const sfStatus = document.getElementById("sfStatus");
+  const timeDisplay = document.getElementById("timeDisplay");
+  const midiInput = document.getElementById("midiInput");
+  const sf2Input = document.getElementById("sf2Input");
+  const seekBar = document.getElementById("seekBar");
+  const volBar = document.getElementById("volBar");
+  const btnPlay = document.getElementById("btnPlay");
+  const btnPause = document.getElementById("btnPause");
+  const btnStop = document.getElementById("btnStop");
 
-const LOOKAHEAD_SEC = 0.4;
-const SCHEDULER_MS = 100;
-
-const meterContainer = document.getElementById('meterContainer');
-for (let i = 0; i < 16; i++) {
-  const bar = document.createElement('div'); bar.className = 'meter-bar';
-  const fill = document.createElement('div'); fill.className = 'meter-fill';
-  bar.appendChild(fill); meterContainer.appendChild(bar);
-  chFills.push(fill);
-}
-
-const fileInput = document.getElementById('fileInput');
-const btnPlay = document.getElementById('btnPlay');
-const btnPause = document.getElementById('btnPause');
-const btnStop = document.getElementById('btnStop');
-const seekBar = document.getElementById('seekBar');
-const volBar = document.getElementById('volBar');
-const timeDisplay = document.getElementById('timeDisplay');
-const statusText = document.getElementById('statusText');
-
-function switchTheme(mode, idx) {
-  currentMode = mode;
-  document.body.className = `theme-${mode}`;
-  document.querySelectorAll('.tab-btn').forEach((btn, i) => {
-    btn.classList.toggle('active', i === idx);
-  });
-
-  if (isPlaying) {
-    const cur = getCurrentSongTime();
-    stopNodes();
-    setCursorToTime(cur);
-    statusText.textContent = `PLAYING [${currentMode.toUpperCase()}]`;
+  // 16ch メーター生成
+  const meterContainer = document.getElementById("meterContainer");
+  const chFills = [];
+  const chLevels = new Float32Array(16);
+  for (let i = 0; i < 16; i++) {
+    const bar = document.createElement("div");
+    bar.className = "meter-bar";
+    const fill = document.createElement("div");
+    fill.className = "meter-fill";
+    bar.appendChild(fill);
+    meterContainer.appendChild(bar);
+    chFills.push(fill);
   }
-}
 
-function initAudio() {
-  if (!audioCtx) {
+  let audioCtx = null;
+  let synth = null;
+  let seq = null;
+  let sfLoaded = false;
+  let midiLoaded = false;
+  let isSeeking = false;
+
+  async function initSynth() {
+    if (synth) return;
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    masterGain = audioCtx.createGain();
-    masterGain.gain.value = parseFloat(volBar.value);
-    masterGain.connect(audioCtx.destination);
-    wafPlayer = new WebAudioFontPlayer();
-  }
-  if (audioCtx.state === 'suspended') {
-    audioCtx.resume();
-  }
-}
 
-// MIDIで使われているGM楽器番号とドラムのPCM波形を事前ロード
-async function preloadMidiInstruments(midi) {
-  initAudio();
-  statusText.textContent = "LOADING GS SOUNDFONTS...";
-  const programs = new Set();
-  const drumNotes = new Set();
+    // spessasynth の AudioWorklet を読み込み
+    const workletUrl = "https://cdn.jsdelivr.net/npm/spessasynth_lib@4.0.21/dist/spessasynth_processor.min.js";
+    const blob = new Blob([`importScripts("${workletUrl}");`], { type: "application/javascript" });
+    await audioCtx.audioWorklet.addModule(URL.createObjectURL(blob));
 
-  midi.tracks.forEach(track => {
-    if (track.channel === 9) {
-      track.notes.forEach(n => drumNotes.add(n.midi));
-    } else {
-      programs.add(track.instrument ? track.instrument.number : 0);
+    synth = new WorkletSynthesizer(audioCtx);
+    synth.connect(audioCtx.destination);
+    synth.setMainVolume(parseFloat(volBar.value));
+
+    // ノートオン時にメーターを反応させる
+    synth.eventHandler.addEvent("noteon", (e) => {
+      const ch = e.channel % 16;
+      chLevels[ch] = Math.min(100, chLevels[ch] + (e.velocity / 127) * 85);
+    });
+
+    // 同階層に microsoft_gm_4.sf2 があれば自動ロード
+    try {
+      const res = await fetch("./microsoft_gm_4.sf2");
+      if (!res.ok) throw new Error("Not found");
+      const buf = await res.arrayBuffer();
+      await synth.soundBankManager.addSoundBank(buf, "ms_gs");
+      sfLoaded = true;
+      sfStatus.textContent = "SF2: microsoft_gm_4.sf2 (OK)";
+      statusText.textContent = "READY - SELECT MIDI FILE";
+    } catch {
+      sfStatus.textContent = "SF2: Not found (Load .sf2 manually)";
+      statusText.textContent = "PLEASE LOAD .SF2 & .MID";
     }
+  }
+
+  // 初回ユーザー操作またはロード時に初期化
+  window.addEventListener("pointerdown", () => {
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
   });
 
-  // 楽器音色のロード (GeneralUserGS / FluidR3系)
-  const instPromises = Array.from(programs).map(prog => new Promise(resolve => {
-    const info = wafPlayer.loader.instrumentInfo(prog);
-    if (loadedInstruments[prog]) return resolve();
-    wafPlayer.loader.startLoad(audioCtx, info.url, info.variable);
-    wafPlayer.loader.waitLoad(() => {
-      loadedInstruments[prog] = window[info.variable];
-      resolve();
-    });
-  }));
+  initSynth();
 
-  // ドラム波形のロード (Ch.10)
-  const drumPromises = Array.from(drumNotes).map(pitch => new Promise(resolve => {
-    const idx = wafPlayer.loader.findDrum(pitch);
-    if (idx === -1 || loadedDrums[pitch]) return resolve();
-    const info = wafPlayer.loader.drumInfo(idx);
-    wafPlayer.loader.startLoad(audioCtx, info.url, info.variable);
-    wafPlayer.loader.waitLoad(() => {
-      loadedDrums[pitch] = window[info.variable];
-      resolve();
-    });
-  }));
+  // 手動SF2読み込み
+  sf2Input.addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    await initSynth();
+    if (audioCtx.state === "suspended") await audioCtx.resume();
 
-  await Promise.all([...instPromises, ...drumPromises]);
-}
-
-fileInput.addEventListener('change', async (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const arrayBuffer = await file.arrayBuffer();
-  parsedMidi = new Midi(arrayBuffer);
-
-  flatNotes = [];
-  parsedMidi.tracks.forEach((track, trkIdx) => {
-    const isDrum = track.channel === 9;
-    const ch = isDrum ? 9 : (track.channel ?? (trkIdx % 16));
-    const prog = track.instrument ? track.instrument.number : 0;
-
-    for (let i = 0; i < track.notes.length; i++) {
-      const n = track.notes[i];
-      flatNotes.push({
-        time: n.time,
-        duration: Math.max(0.05, Math.min(n.duration, 4.0)),
-        midi: n.midi,
-        vel: n.velocity ?? 0.7,
-        ch,
-        prog,
-        isDrum
-      });
-    }
+    statusText.textContent = "LOADING SF2...";
+    const buf = await file.arrayBuffer();
+    await synth.soundBankManager.addSoundBank(buf, "custom_sf2");
+    sfLoaded = true;
+    sfStatus.textContent = `SF2: ${file.name}`;
+    statusText.textContent = midiLoaded ? "READY TO PLAY" : "SF2 LOADED - SELECT MIDI";
+    updateButtons();
   });
-  flatNotes.sort((a, b) => a.time - b.time);
 
-  await preloadMidiInstruments(parsedMidi);
+  // MIDI読み込み
+  midiInput.addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    await initSynth();
+    if (audioCtx.state === "suspended") await audioCtx.resume();
 
-  btnPlay.disabled = false;
-  seekBar.disabled = false;
-  statusText.textContent = `READY: ${file.name} (${flatNotes.length} notes)`;
-  stop();
-  updateTimeDisplay(0, parsedMidi.duration);
-});
+    const buf = await file.arrayBuffer();
+    if (!seq) {
+      seq = new Sequencer(synth);
+      seq.loop = false;
+    }
+    seq.loadNewSongList([{ binary: buf, altName: file.name }]);
+    midiLoaded = true;
+    seekBar.disabled = false;
+    statusText.textContent = `LOADED: ${file.name}`;
+    updateButtons();
+  });
 
-volBar.addEventListener('input', () => {
-  if (masterGain) masterGain.gain.value = parseFloat(volBar.value);
-});
-
-btnPlay.addEventListener('click', () => {
-  initAudio();
-  if (isPaused) resume();
-  else play(pauseOffset);
-});
-btnPause.addEventListener('click', pause);
-btnStop.addEventListener('click', stop);
-
-seekBar.addEventListener('input', () => {
-  if (!parsedMidi) return;
-  const targetTime = (parseFloat(seekBar.value) / 100) * parsedMidi.duration;
-  pauseOffset = targetTime;
-  if (isPlaying) {
-    stopNodes();
-    startTime = audioCtx.currentTime - targetTime;
-    setCursorToTime(targetTime);
-  } else {
-    updateTimeDisplay(targetTime, parsedMidi.duration);
+  function updateButtons() {
+    const ready = sfLoaded && midiLoaded;
+    btnPlay.disabled = !ready;
+    btnPause.disabled = !ready;
+    btnStop.disabled = !ready;
   }
-});
 
-function setCursorToTime(t) {
-  noteCursor = 0;
-  while (noteCursor < flatNotes.length && flatNotes[noteCursor].time < t) {
-    noteCursor++;
+  btnPlay.addEventListener("click", async () => {
+    if (!seq) return;
+    if (audioCtx.state === "suspended") await audioCtx.resume();
+    seq.play();
+    statusText.textContent = "PLAYING [MS GS WAVETABLE]";
+  });
+
+  btnPause.addEventListener("click", () => {
+    if (!seq) return;
+    seq.pause();
+    statusText.textContent = "PAUSED";
+  });
+
+  btnStop.addEventListener("click", () => {
+    if (!seq) return;
+    seq.pause();
+    seq.currentTime = 0;
+    statusText.textContent = "STOPPED";
+  });
+
+  volBar.addEventListener("input", () => {
+    if (synth) synth.setMainVolume(parseFloat(volBar.value));
+  });
+
+  seekBar.addEventListener("pointerdown", () => { isSeeking = true; });
+  seekBar.addEventListener("pointerup", () => {
+    if (seq && seq.duration > 0) {
+      seq.currentTime = (parseFloat(seekBar.value) / 1000) * seq.duration;
+    }
+    isSeeking = false;
+  });
+
+  function formatTime(sec) {
+    const s = Math.max(0, Math.floor(sec || 0));
+    return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
   }
-}
 
-function getCurrentSongTime() {
-  return audioCtx ? audioCtx.currentTime - startTime : 0;
-}
-
-function scheduleNote(note, songNow, audioNow) {
-  const when = audioNow + Math.max(0, note.time - songNow);
-  const dur = note.duration;
-  const vol = Math.min(1.0, Math.max(0.05, note.vel * 0.85));
-
-  if (currentMode === '8bit') {
-    // 8bitモードだけ矩形波シンセで鳴らす
-    if (note.isDrum) return;
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = 'square';
-    osc.frequency.setValueAtTime(440 * Math.pow(2, (note.midi - 69) / 12), when);
-    gain.gain.setValueAtTime(vol * 0.14, when);
-    gain.gain.exponentialRampToValueAtTime(0.001, when + dur);
-    osc.connect(gain);
-    gain.connect(masterGain);
-    osc.start(when);
-    osc.stop(when + dur + 0.02);
-    activeOscs.push(osc);
-  } else {
-    // MS GS / XG / SC-88 モードは本物のPCM波形を鳴らす！
-    if (note.isDrum) {
-      const drumPreset = loadedDrums[note.midi];
-      if (drumPreset && wafPlayer) {
-        wafPlayer.queueWaveTable(audioCtx, masterGain, drumPreset, when, note.midi, dur, vol);
+  function renderLoop() {
+    if (seq && midiLoaded) {
+      const cur = seq.currentTime || 0;
+      const dur = seq.duration || 0;
+      if (!isSeeking && dur > 0) {
+        seekBar.value = Math.floor((cur / dur) * 1000);
       }
-    } else {
-      const instPreset = loadedInstruments[note.prog];
-      if (instPreset && wafPlayer) {
-        // XGやSC-88モードは少しリリースを長めにして広がりを出す
-        const releaseDur = currentMode === 'ms' ? dur : dur + 0.15;
-        wafPlayer.queueWaveTable(audioCtx, masterGain, instPreset, when, note.midi, releaseDur, vol);
+      timeDisplay.textContent = `${formatTime(cur)} / ${formatTime(dur)}`;
+    }
+
+    for (let i = 0; i < 16; i++) {
+      if (chLevels[i] > 0.5) {
+        chLevels[i] *= 0.85;
+        chFills[i].style.height = `${Math.floor(chLevels[i])}%`;
+      } else if (chLevels[i] !== 0) {
+        chLevels[i] = 0;
+        chFills[i].style.height = "0%";
       }
     }
+    requestAnimationFrame(renderLoop);
   }
-
-  chLevels[note.ch] = Math.min(100, chLevels[note.ch] + 50);
-}
-
-function schedulerTick() {
-  if (!isPlaying || !parsedMidi || !audioCtx) return;
-
-  const songNow = getCurrentSongTime();
-  const audioNow = audioCtx.currentTime;
-
-  if (songNow >= parsedMidi.duration) {
-    stop();
-    return;
-  }
-
-  const horizon = songNow + LOOKAHEAD_SEC;
-  while (noteCursor < flatNotes.length && flatNotes[noteCursor].time <= horizon) {
-    scheduleNote(flatNotes[noteCursor], songNow, audioNow);
-    noteCursor++;
-  }
-}
-
-function play(startFrom = 0) {
-  if (!parsedMidi) return;
-  stopNodes();
-  isPlaying = true;
-  isPaused = false;
-  startTime = audioCtx.currentTime - startFrom;
-  setCursorToTime(startFrom);
-
-  btnPlay.disabled = true;
-  btnPause.disabled = false;
-  btnStop.disabled = false;
-  statusText.textContent = `PLAYING [${currentMode.toUpperCase()}]`;
-
-  schedulerTick();
-  clearInterval(schedulerId);
-  schedulerId = setInterval(schedulerTick, SCHEDULER_MS);
-
-  cancelAnimationFrame(animFrameId);
-  animFrameId = requestAnimationFrame(updateLoop);
-}
-
-function pause() {
-  if (!isPlaying) return;
-  pauseOffset = getCurrentSongTime();
-  clearInterval(schedulerId);
-  stopNodes();
-  isPlaying = false;
-  isPaused = true;
-  btnPlay.disabled = false;
-  btnPause.disabled = true;
-  statusText.textContent = "PAUSED";
-  resetMeters();
-  cancelAnimationFrame(animFrameId);
-}
-
-function resume() {
-  play(pauseOffset);
-}
-
-function stop() {
-  clearInterval(schedulerId);
-  stopNodes();
-  isPlaying = false;
-  isPaused = false;
-  pauseOffset = 0;
-  noteCursor = 0;
-  lastTimeSec = -1;
-  btnPlay.disabled = !parsedMidi;
-  btnPause.disabled = true;
-  btnStop.disabled = true;
-  seekBar.value = 0;
-  statusText.textContent = parsedMidi ? "STOPPED" : "SYSTEM READY";
-  resetMeters();
-  cancelAnimationFrame(animFrameId);
-  if (parsedMidi) updateTimeDisplay(0, parsedMidi.duration);
-}
-
-function stopNodes() {
-  if (wafPlayer && audioCtx) {
-    wafPlayer.cancelQueue(audioCtx);
-  }
-  for (let i = 0; i < activeOscs.length; i++) {
-    try { activeOscs[i].stop(); } catch (e) {}
-  }
-  activeOscs = [];
-}
-
-function resetMeters() {
-  for (let i = 0; i < 16; i++) {
-    chLevels[i] = 0;
-    chFills[i].style.height = '0%';
-  }
-}
-
-function updateLoop() {
-  if (!isPlaying || !parsedMidi) return;
-
-  const current = Math.max(0, getCurrentSongTime());
-  const duration = parsedMidi.duration || 1;
-
-  if (current >= duration) {
-    stop();
-    return;
-  }
-
-  seekBar.value = (current / duration) * 100;
-
-  const curSec = Math.floor(current);
-  if (curSec !== lastTimeSec) {
-    lastTimeSec = curSec;
-    updateTimeDisplay(current, duration);
-  }
-
-  for (let i = 0; i < 16; i++) {
-    if (chLevels[i] > 0.5) {
-      chLevels[i] *= 0.86;
-      chFills[i].style.height = `${chLevels[i] | 0}%`;
-    } else if (chLevels[i] !== 0) {
-      chLevels[i] = 0;
-      chFills[i].style.height = '0%';
-    }
-  }
-
-  animFrameId = requestAnimationFrame(updateLoop);
-}
-
-function updateTimeDisplay(current, duration) {
-  const fmt = s => {
-    const sec = Math.max(0, Math.floor(s));
-    return `${Math.floor(sec / 60).toString().padStart(2, '0')}:${(sec % 60).toString().padStart(2, '0')}`;
-  };
-  timeDisplay.textContent = `${fmt(current)} / ${fmt(duration)}`;
-}
+  requestAnimationFrame(renderLoop);
 </script>
 </body>
 </html>
