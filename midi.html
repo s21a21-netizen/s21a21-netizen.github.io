@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MS GS Wavetable Web MIDI Player</title>
+  <title>MS GS Wavetable MIDI Player (SF2 Direct)</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tonejs/midi"></script>
   <style>
     body {
       background-color: #008080;
@@ -86,7 +87,7 @@
   <div class="title-bar">Microsoft GS Wavetable MIDI Player (.SF2)</div>
   <div class="content">
     <div class="lcd-panel">
-      <div class="status-line" id="statusText">STANDBY - CLICK INIT OR LOAD SF2</div>
+      <div class="status-line" id="statusText">READY - TAP LOAD SF2 OR LOAD MIDI</div>
       <div class="sub-line">
         <span id="sfStatus">SF2: NOT LOADED</span>
         <span id="timeDisplay">00:00 / 00:00</span>
@@ -94,7 +95,7 @@
     </div>
 
     <div class="row">
-      <button class="win-btn" id="btnInit">INIT & LOAD SF2</button>
+      <button class="win-btn" id="btnAutoSf2">AUTO LOAD .SF2</button>
       <label class="win-btn">
         LOAD SF2 (.sf2)
         <input type="file" id="sf2Input" accept=".sf2">
@@ -113,11 +114,11 @@
   </div>
 </div>
 
-<script type="module">
+<script>
   const statusText = document.getElementById("statusText");
   const sfStatus = document.getElementById("sfStatus");
   const timeDisplay = document.getElementById("timeDisplay");
-  const btnInit = document.getElementById("btnInit");
+  const btnAutoSf2 = document.getElementById("btnAutoSf2");
   const sf2Input = document.getElementById("sf2Input");
   const midiInput = document.getElementById("midiInput");
   const btnPlay = document.getElementById("btnPlay");
@@ -125,67 +126,153 @@
   const btnStop = document.getElementById("btnStop");
 
   let audioCtx = null;
-  let synth = null;
-  let seq = null;
+  let masterGain = null;
+  let sfSamples = [];
   let sfLoaded = false;
-  let midiLoaded = false;
+  let parsedMidi = null;
+  let flatNotes = [];
+  let noteCursor = 0;
+  let isPlaying = false;
+  let isPaused = false;
+  let startTime = 0;
+  let pauseOffset = 0;
+  let schedulerId = null;
+  let activeSources = [];
 
-  async function ensureSynth() {
-    if (synth) {
-      if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume();
-      return;
+  function ensureAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.6;
+      masterGain.connect(audioCtx.destination);
     }
-    statusText.textContent = "1/3: LOADING SPESSASYNTH MODULE...";
-    const { WorkletSynthesizer, Sequencer } = await import("https://cdn.jsdelivr.net/npm/spessasynth_lib@4.0.21/+esm");
-    window.__SeqClass = Sequencer;
-
-    statusText.textContent = "2/3: STARTING AUDIOWORKLET...";
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    const workletUrl = "https://cdn.jsdelivr.net/npm/spessasynth_lib@4.0.21/dist/spessasynth_processor.min.js";
-    const blob = new Blob([`importScripts("${workletUrl}");`], { type: "application/javascript" });
-    const blobUrl = URL.createObjectURL(blob);
-    await audioCtx.audioWorklet.addModule(blobUrl);
-    URL.revokeObjectURL(blobUrl);
-
-    synth = new WorkletSynthesizer(audioCtx);
-    synth.connect(audioCtx.destination);
-    if (audioCtx.state === "suspended") await audioCtx.resume();
-    statusText.textContent = "3/3: SYNTH READY";
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
   }
 
-  async function loadDefaultSf2() {
+  // SF2からPCMサンプル（sdta / shdr）を抽出
+  function parseSf2Samples(arrayBuffer) {
+    ensureAudio();
+    const view = new DataView(arrayBuffer);
+    const dec = new TextDecoder("ascii");
+
+    function readTag(offset) {
+      return dec.decode(new Uint8Array(arrayBuffer, offset, 4));
+    }
+
+    if (readTag(0) !== "RIFF" || readTag(8) !== "sfbk") {
+      throw new Error("Invalid SF2 RIFF header");
+    }
+
+    let smplOffset = 0;
+    let smplSize = 0;
+    let shdrOffset = 0;
+    let shdrSize = 0;
+
+    function scanChunks(start, end) {
+      let pos = start;
+      while (pos + 8 <= end) {
+        const tag = readTag(pos);
+        const size = view.getUint32(pos + 4, true);
+        const dataStart = pos + 8;
+        const dataEnd = Math.min(end, dataStart + size);
+
+        if (tag === "LIST") {
+          const listType = readTag(dataStart);
+          scanChunks(dataStart + 4, dataEnd);
+        } else if (tag === "smpl") {
+          smplOffset = dataStart;
+          smplSize = size;
+        } else if (tag === "shdr") {
+          shdrOffset = dataStart;
+          shdrSize = size;
+        }
+        pos = dataStart + size + (size % 2);
+      }
+    }
+
+    scanChunks(12, arrayBuffer.byteLength);
+    if (!smplOffset || !shdrOffset) {
+      throw new Error("smpl/shdr chunk not found");
+    }
+
+    const sampleCountTotal = Math.floor(smplSize / 2);
+    const pcmAll = new Float32Array(sampleCountTotal);
+    for (let i = 0; i < sampleCountTotal; i++) {
+      pcmAll[i] = view.getInt16(smplOffset + i * 2, true) / 32768;
+    }
+
+    // shdr は1レコード 46 bytes
+    const recSize = 46;
+    const recCount = Math.floor(shdrSize / recSize);
+    const list = [];
+
+    for (let i = 0; i < recCount; i++) {
+      const base = shdrOffset + i * recSize;
+      const start = view.getUint32(base + 20, true);
+      const end = view.getUint32(base + 24, true);
+      const loopStart = view.getUint32(base + 28, true);
+      const loopEnd = view.getUint32(base + 32, true);
+      const sampleRate = view.getUint32(base + 36, true) || 22050;
+      const origPitch = view.getUint8(base + 40);
+      const pitchCorr = view.getInt8(base + 41);
+
+      const len = Math.max(0, Math.min(end - start, sampleCountTotal - start));
+      if (len <= 64) continue;
+
+      const slice = pcmAll.subarray(start, start + len);
+      const audioBuf = audioCtx.createBuffer(1, len, sampleRate);
+      audioBuf.copyToChannel(slice, 0);
+
+      const baseMidi = (origPitch >= 0 && origPitch <= 127) ? origPitch : 60;
+      const hasLoop = loopEnd > loopStart && loopEnd <= len && (loopEnd - loopStart) > 32;
+
+      list.push({
+        buffer: audioBuf,
+        baseMidi,
+        pitchCorr,
+        hasLoop,
+        loopStartSec: hasLoop ? Math.max(0, (loopStart - start) / sampleRate) : 0,
+        loopEndSec: hasLoop ? Math.min(len / sampleRate, (loopEnd - start) / sampleRate) : 0
+      });
+    }
+
+    if (list.length === 0) throw new Error("No usable samples in SF2");
+    return list;
+  }
+
+  async function loadSf2Buffer(buf, label) {
+    statusText.textContent = "PARSING SF2 SAMPLES...";
+    sfSamples = parseSf2Samples(buf);
+    sfLoaded = true;
+    const mb = (buf.byteLength / (1024 * 1024)).toFixed(2);
+    sfStatus.textContent = `SF2: ${label} (${mb}MB / ${sfSamples.length} smp)`;
+    statusText.textContent = parsedMidi ? "READY TO PLAY" : "SF2 LOADED - SELECT MIDI";
+    updateButtons();
+  }
+
+  btnAutoSf2.addEventListener("click", async () => {
     try {
-      await ensureSynth();
-      sfStatus.textContent = "SF2: FETCHING...";
+      ensureAudio();
+      sfStatus.textContent = "SF2: FETCHING ./microsoft_gm_4.sf2...";
       const res = await fetch("./microsoft_gm_4.sf2");
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const buf = await res.arrayBuffer();
-      sfStatus.textContent = "SF2: PARSING...";
-      await synth.soundBankManager.addSoundBank(buf, "ms_gs");
-      sfLoaded = true;
-      sfStatus.textContent = "SF2: microsoft_gm_4.sf2 (OK)";
-      statusText.textContent = midiLoaded ? "READY TO PLAY" : "SF2 LOADED - SELECT MIDI";
-      updateButtons();
+      await loadSf2Buffer(buf, "microsoft_gm_4.sf2");
     } catch (err) {
-      sfStatus.textContent = "SF2: AUTO LOAD FAILED";
+      sfStatus.textContent = "SF2: AUTO LOAD ERR";
       statusText.textContent = `ERR: ${err.message}`;
     }
-  }
-
-  btnInit.addEventListener("click", loadDefaultSf2);
+  });
 
   sf2Input.addEventListener("change", async (e) => {
     const file = e.target.files[0];
     if (!file) return;
     try {
-      await ensureSynth();
-      statusText.textContent = `LOADING SF2: ${file.name}...`;
+      ensureAudio();
       const buf = await file.arrayBuffer();
-      await synth.soundBankManager.addSoundBank(buf, "custom_sf2");
-      sfLoaded = true;
-      sfStatus.textContent = `SF2: ${file.name}`;
-      statusText.textContent = midiLoaded ? "READY TO PLAY" : "SF2 LOADED - SELECT MIDI";
-      updateButtons();
+      await loadSf2Buffer(buf, file.name);
     } catch (err) {
       statusText.textContent = `SF2 ERR: ${err.message}`;
     }
@@ -195,56 +282,157 @@
     const file = e.target.files[0];
     if (!file) return;
     try {
-      await ensureSynth();
       const buf = await file.arrayBuffer();
-      const Sequencer = window.__SeqClass;
-      if (!seq) {
-        seq = new Sequencer(synth);
-        seq.loop = false;
-      }
-      seq.loadNewSongList([{ binary: buf, altName: file.name }]);
-      midiLoaded = true;
-      statusText.textContent = `LOADED: ${file.name}`;
+      parsedMidi = new Midi(buf);
+      flatNotes = [];
+      parsedMidi.tracks.forEach((trk, idx) => {
+        const isDrum = trk.channel === 9;
+        for (const n of trk.notes) {
+          flatNotes.push({
+            time: n.time,
+            duration: Math.max(0.05, Math.min(n.duration, 3.0)),
+            midi: n.midi,
+            vel: n.velocity ?? 0.7,
+            isDrum
+          });
+        }
+      });
+      flatNotes.sort((a, b) => a.time - b.time);
+      statusText.textContent = `LOADED: ${file.name} (${flatNotes.length} notes)`;
       updateButtons();
+      updateTimeDisplay(0, parsedMidi.duration);
     } catch (err) {
       statusText.textContent = `MIDI ERR: ${err.message}`;
     }
   });
 
   function updateButtons() {
-    const ready = sfLoaded && midiLoaded;
+    const ready = sfLoaded && !!parsedMidi;
     btnPlay.disabled = !ready;
     btnPause.disabled = !ready;
     btnStop.disabled = !ready;
   }
 
-  btnPlay.addEventListener("click", async () => {
-    if (!seq) return;
-    if (audioCtx.state === "suspended") await audioCtx.resume();
-    seq.play();
-    statusText.textContent = "PLAYING [MS GS WAVETABLE]";
+  function pickSample(note) {
+    if (note.isDrum) {
+      return sfSamples[note.midi % sfSamples.length];
+    }
+    let best = sfSamples[0];
+    let bestDiff = Math.abs(best.baseMidi - note.midi);
+    for (let i = 1; i < sfSamples.length; i++) {
+      const d = Math.abs(sfSamples[i].baseMidi - note.midi);
+      if (d < bestDiff) {
+        best = sfSamples[i];
+        bestDiff = d;
+        if (d === 0) break;
+      }
+    }
+    return best;
+  }
+
+  function scheduleNote(note, songNow, audioNow) {
+    const smp = pickSample(note);
+    if (!smp) return;
+    const when = audioNow + Math.max(0, note.time - songNow);
+    const src = audioCtx.createBufferSource();
+    src.buffer = smp.buffer;
+
+    if (!note.isDrum) {
+      const semitoneDiff = (note.midi - smp.baseMidi) - (smp.pitchCorr / 100);
+      src.playbackRate.setValueAtTime(Math.pow(2, semitoneDiff / 12), when);
+      if (smp.hasLoop) {
+        src.loop = true;
+        src.loopStart = smp.loopStartSec;
+        src.loopEnd = smp.loopEndSec;
+      }
+    }
+
+    const gain = audioCtx.createGain();
+    const peak = Math.min(0.35, Math.max(0.02, note.vel * 0.25));
+    gain.gain.setValueAtTime(peak, when);
+    gain.gain.exponentialRampToValueAtTime(0.0008, when + note.duration + 0.08);
+
+    src.connect(gain);
+    gain.connect(masterGain);
+
+    src.start(when);
+    src.stop(when + note.duration + 0.1);
+    activeSources.push(src);
+  }
+
+  function tick() {
+    if (!isPlaying || !parsedMidi || !audioCtx) return;
+    const songNow = audioCtx.currentTime - startTime;
+    if (songNow >= parsedMidi.duration) {
+      stopPlayback();
+      return;
+    }
+    updateTimeDisplay(songNow, parsedMidi.duration);
+    const horizon = songNow + 0.35;
+    while (noteCursor < flatNotes.length && flatNotes[noteCursor].time <= horizon) {
+      scheduleNote(flatNotes[noteCursor], songNow, audioCtx.currentTime);
+      noteCursor++;
+    }
+  }
+
+  function stopSources() {
+    for (const s of activeSources) {
+      try { s.stop(); } catch (_) {}
+    }
+    activeSources = [];
+  }
+
+  function startPlayback(fromSec = 0) {
+    ensureAudio();
+    stopSources();
+    isPlaying = true;
+    isPaused = false;
+    startTime = audioCtx.currentTime - fromSec;
+    noteCursor = 0;
+    while (noteCursor < flatNotes.length && flatNotes[noteCursor].time < fromSec) {
+      noteCursor++;
+    }
+    statusText.textContent = "PLAYING [SF2 DIRECT]";
+    clearInterval(schedulerId);
+    tick();
+    schedulerId = setInterval(tick, 90);
+  }
+
+  function stopPlayback() {
+    clearInterval(schedulerId);
+    stopSources();
+    isPlaying = false;
+    isPaused = false;
+    pauseOffset = 0;
+    noteCursor = 0;
+    statusText.textContent = "STOPPED";
+    if (parsedMidi) updateTimeDisplay(0, parsedMidi.duration);
+  }
+
+  btnPlay.addEventListener("click", () => {
+    if (isPaused) startPlayback(pauseOffset);
+    else startPlayback(pauseOffset);
   });
 
   btnPause.addEventListener("click", () => {
-    if (!seq) return;
-    seq.pause();
+    if (!isPlaying || !audioCtx) return;
+    pauseOffset = audioCtx.currentTime - startTime;
+    clearInterval(schedulerId);
+    stopSources();
+    isPlaying = false;
+    isPaused = true;
     statusText.textContent = "PAUSED";
   });
 
-  btnStop.addEventListener("click", () => {
-    if (!seq) return;
-    seq.pause();
-    seq.currentTime = 0;
-    statusText.textContent = "STOPPED";
-  });
+  btnStop.addEventListener("click", stopPlayback);
 
-  setInterval(() => {
-    if (!seq || !midiLoaded) return;
-    const cur = Math.max(0, Math.floor(seq.currentTime || 0));
-    const dur = Math.max(0, Math.floor(seq.duration || 0));
-    const fmt = n => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
+  function updateTimeDisplay(cur, dur) {
+    const fmt = s => {
+      const n = Math.max(0, Math.floor(s || 0));
+      return `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
+    };
     timeDisplay.textContent = `${fmt(cur)} / ${fmt(dur)}`;
-  }, 250);
+  }
 </script>
 </body>
 </html>
