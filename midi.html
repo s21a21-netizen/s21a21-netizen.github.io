@@ -5,18 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MS GS Wavetable Web MIDI Player</title>
   <style>
-    :root {
-      --bg-color: #008080;
-      --panel-bg: #c0c0c0;
-      --text-color: #000;
-      --border-light: #ffffff;
-      --border-dark: #808080;
-      --accent-color: #000080;
-    }
-
     body {
-      background-color: var(--bg-color);
-      color: var(--text-color);
+      background-color: #008080;
+      color: #000;
       font-family: 'MS UI Gothic', 'Tahoma', sans-serif;
       display: flex;
       justify-content: center;
@@ -24,95 +15,61 @@
       min-height: 100vh;
       margin: 0;
     }
-
     .window {
-      background: var(--panel-bg);
-      border-top: 2px solid var(--border-light);
-      border-left: 2px solid var(--border-light);
-      border-right: 2px solid var(--border-dark);
-      border-bottom: 2px solid var(--border-dark);
+      background: #c0c0c0;
+      border-top: 2px solid #ffffff;
+      border-left: 2px solid #ffffff;
+      border-right: 2px solid #808080;
+      border-bottom: 2px solid #808080;
       padding: 4px;
       width: 480px;
       max-width: 95vw;
       box-shadow: 2px 2px 6px rgba(0,0,0,0.5);
     }
-
     .title-bar {
       background: linear-gradient(90deg, #000080, #1084d0);
       color: #fff;
       font-weight: bold;
       font-size: 13px;
       padding: 4px 8px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
       margin-bottom: 10px;
     }
-
     .content { padding: 8px; }
-
     .lcd-panel {
       background: #001810;
       color: #33ff88;
       font-family: 'Courier New', monospace;
-      border-top: 2px solid var(--border-dark);
-      border-left: 2px solid var(--border-dark);
-      border-right: 2px solid var(--border-light);
-      border-bottom: 2px solid var(--border-light);
+      border-top: 2px solid #808080;
+      border-left: 2px solid #808080;
+      border-right: 2px solid #ffffff;
+      border-bottom: 2px solid #ffffff;
       padding: 10px;
       margin-bottom: 12px;
     }
-
     .status-line {
-      font-size: 13px;
+      font-size: 12px;
       font-weight: bold;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      word-break: break-all;
       margin-bottom: 4px;
     }
-
     .sub-line {
       display: flex;
       justify-content: space-between;
       font-size: 11px;
       color: #88ffcc;
     }
-
-    .meters {
-      display: flex;
-      gap: 3px;
-      height: 42px;
-      align-items: flex-end;
-      margin-top: 10px;
-    }
-    .meter-bar {
-      flex: 1;
-      background: rgba(51, 255, 136, 0.12);
-      height: 100%;
-      display: flex;
-      align-items: flex-end;
-    }
-    .meter-fill {
-      width: 100%;
-      background: #33ff88;
-      height: 0%;
-      transition: height 0.05s linear;
-    }
-
-    .file-row {
+    .row {
       display: flex;
       gap: 6px;
       margin-bottom: 10px;
     }
-
     .win-btn {
-      background: var(--panel-bg);
+      background: #c0c0c0;
       color: #000;
-      border-top: 2px solid var(--border-light);
-      border-left: 2px solid var(--border-light);
-      border-right: 2px solid var(--border-dark);
-      border-bottom: 2px solid var(--border-dark);
+      border-top: 2px solid #ffffff;
+      border-left: 2px solid #ffffff;
+      border-right: 2px solid #808080;
+      border-bottom: 2px solid #808080;
       padding: 6px 10px;
       font-size: 12px;
       font-weight: bold;
@@ -120,185 +77,138 @@
       text-align: center;
       flex: 1;
     }
-    .win-btn:active:not(:disabled) {
-      border-top: 2px solid var(--border-dark);
-      border-left: 2px solid var(--border-dark);
-      border-right: 2px solid var(--border-light);
-      border-bottom: 2px solid var(--border-light);
-    }
-    .win-btn:disabled {
-      color: #777;
-      cursor: not-allowed;
-    }
-
+    .win-btn:disabled { color: #777; cursor: not-allowed; }
     input[type="file"] { display: none; }
-
-    .slider-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 12px;
-      margin: 8px 0;
-    }
-    input[type="range"] { flex: 1; cursor: pointer; }
   </style>
 </head>
 <body>
-
 <div class="window">
-  <div class="title-bar">
-    <span>Microsoft GS Wavetable MIDI Player (.SF2)</span>
-    <span>[GS]</span>
-  </div>
-
+  <div class="title-bar">Microsoft GS Wavetable MIDI Player (.SF2)</div>
   <div class="content">
     <div class="lcd-panel">
-      <div class="status-line" id="statusText">INITIALIZING ENGINE...</div>
+      <div class="status-line" id="statusText">STANDBY - CLICK INIT OR LOAD SF2</div>
       <div class="sub-line">
-        <span id="sfStatus">SF2: Loading microsoft_gm_4.sf2...</span>
+        <span id="sfStatus">SF2: NOT LOADED</span>
         <span id="timeDisplay">00:00 / 00:00</span>
       </div>
-      <div class="meters" id="meterContainer"></div>
     </div>
 
-    <div class="file-row">
-      <label class="win-btn">
-        LOAD MIDI (.mid)
-        <input type="file" id="midiInput" accept=".mid,.midi">
-      </label>
+    <div class="row">
+      <button class="win-btn" id="btnInit">INIT & LOAD SF2</button>
       <label class="win-btn">
         LOAD SF2 (.sf2)
         <input type="file" id="sf2Input" accept=".sf2">
       </label>
+      <label class="win-btn">
+        LOAD MIDI (.mid)
+        <input type="file" id="midiInput" accept=".mid,.midi">
+      </label>
     </div>
 
-    <div class="slider-row">
-      <span>SEEK:</span>
-      <input type="range" id="seekBar" min="0" max="1000" value="0" disabled>
-    </div>
-
-    <div class="file-row">
+    <div class="row">
       <button class="win-btn" id="btnPlay" disabled>PLAY</button>
       <button class="win-btn" id="btnPause" disabled>PAUSE</button>
       <button class="win-btn" id="btnStop" disabled>STOP</button>
-    </div>
-
-    <div class="slider-row">
-      <span>VOL:</span>
-      <input type="range" id="volBar" min="0" max="1" step="0.01" value="0.85">
     </div>
   </div>
 </div>
 
 <script type="module">
-  import { WorkletSynthesizer, Sequencer } from "https://cdn.jsdelivr.net/npm/spessasynth_lib@4.0.21/+esm";
-
   const statusText = document.getElementById("statusText");
   const sfStatus = document.getElementById("sfStatus");
   const timeDisplay = document.getElementById("timeDisplay");
-  const midiInput = document.getElementById("midiInput");
+  const btnInit = document.getElementById("btnInit");
   const sf2Input = document.getElementById("sf2Input");
-  const seekBar = document.getElementById("seekBar");
-  const volBar = document.getElementById("volBar");
+  const midiInput = document.getElementById("midiInput");
   const btnPlay = document.getElementById("btnPlay");
   const btnPause = document.getElementById("btnPause");
   const btnStop = document.getElementById("btnStop");
-
-  // 16ch メーター生成
-  const meterContainer = document.getElementById("meterContainer");
-  const chFills = [];
-  const chLevels = new Float32Array(16);
-  for (let i = 0; i < 16; i++) {
-    const bar = document.createElement("div");
-    bar.className = "meter-bar";
-    const fill = document.createElement("div");
-    fill.className = "meter-fill";
-    bar.appendChild(fill);
-    meterContainer.appendChild(bar);
-    chFills.push(fill);
-  }
 
   let audioCtx = null;
   let synth = null;
   let seq = null;
   let sfLoaded = false;
   let midiLoaded = false;
-  let isSeeking = false;
 
-  async function initSynth() {
-    if (synth) return;
+  async function ensureSynth() {
+    if (synth) {
+      if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume();
+      return;
+    }
+    statusText.textContent = "1/3: LOADING SPESSASYNTH MODULE...";
+    const { WorkletSynthesizer, Sequencer } = await import("https://cdn.jsdelivr.net/npm/spessasynth_lib@4.0.21/+esm");
+    window.__SeqClass = Sequencer;
+
+    statusText.textContent = "2/3: STARTING AUDIOWORKLET...";
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-
-    // spessasynth の AudioWorklet を読み込み
     const workletUrl = "https://cdn.jsdelivr.net/npm/spessasynth_lib@4.0.21/dist/spessasynth_processor.min.js";
     const blob = new Blob([`importScripts("${workletUrl}");`], { type: "application/javascript" });
-    await audioCtx.audioWorklet.addModule(URL.createObjectURL(blob));
+    const blobUrl = URL.createObjectURL(blob);
+    await audioCtx.audioWorklet.addModule(blobUrl);
+    URL.revokeObjectURL(blobUrl);
 
     synth = new WorkletSynthesizer(audioCtx);
     synth.connect(audioCtx.destination);
-    synth.setMainVolume(parseFloat(volBar.value));
+    if (audioCtx.state === "suspended") await audioCtx.resume();
+    statusText.textContent = "3/3: SYNTH READY";
+  }
 
-    // ノートオン時にメーターを反応させる
-    synth.eventHandler.addEvent("noteon", (e) => {
-      const ch = e.channel % 16;
-      chLevels[ch] = Math.min(100, chLevels[ch] + (e.velocity / 127) * 85);
-    });
-
-    // 同階層に microsoft_gm_4.sf2 があれば自動ロード
+  async function loadDefaultSf2() {
     try {
+      await ensureSynth();
+      sfStatus.textContent = "SF2: FETCHING...";
       const res = await fetch("./microsoft_gm_4.sf2");
-      if (!res.ok) throw new Error("Not found");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const buf = await res.arrayBuffer();
+      sfStatus.textContent = "SF2: PARSING...";
       await synth.soundBankManager.addSoundBank(buf, "ms_gs");
       sfLoaded = true;
       sfStatus.textContent = "SF2: microsoft_gm_4.sf2 (OK)";
-      statusText.textContent = "READY - SELECT MIDI FILE";
-    } catch {
-      sfStatus.textContent = "SF2: Not found (Load .sf2 manually)";
-      statusText.textContent = "PLEASE LOAD .SF2 & .MID";
+      statusText.textContent = midiLoaded ? "READY TO PLAY" : "SF2 LOADED - SELECT MIDI";
+      updateButtons();
+    } catch (err) {
+      sfStatus.textContent = "SF2: AUTO LOAD FAILED";
+      statusText.textContent = `ERR: ${err.message}`;
     }
   }
 
-  // 初回ユーザー操作またはロード時に初期化
-  window.addEventListener("pointerdown", () => {
-    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
-  });
+  btnInit.addEventListener("click", loadDefaultSf2);
 
-  initSynth();
-
-  // 手動SF2読み込み
   sf2Input.addEventListener("change", async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    await initSynth();
-    if (audioCtx.state === "suspended") await audioCtx.resume();
-
-    statusText.textContent = "LOADING SF2...";
-    const buf = await file.arrayBuffer();
-    await synth.soundBankManager.addSoundBank(buf, "custom_sf2");
-    sfLoaded = true;
-    sfStatus.textContent = `SF2: ${file.name}`;
-    statusText.textContent = midiLoaded ? "READY TO PLAY" : "SF2 LOADED - SELECT MIDI";
-    updateButtons();
+    try {
+      await ensureSynth();
+      statusText.textContent = `LOADING SF2: ${file.name}...`;
+      const buf = await file.arrayBuffer();
+      await synth.soundBankManager.addSoundBank(buf, "custom_sf2");
+      sfLoaded = true;
+      sfStatus.textContent = `SF2: ${file.name}`;
+      statusText.textContent = midiLoaded ? "READY TO PLAY" : "SF2 LOADED - SELECT MIDI";
+      updateButtons();
+    } catch (err) {
+      statusText.textContent = `SF2 ERR: ${err.message}`;
+    }
   });
 
-  // MIDI読み込み
   midiInput.addEventListener("change", async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    await initSynth();
-    if (audioCtx.state === "suspended") await audioCtx.resume();
-
-    const buf = await file.arrayBuffer();
-    if (!seq) {
-      seq = new Sequencer(synth);
-      seq.loop = false;
+    try {
+      await ensureSynth();
+      const buf = await file.arrayBuffer();
+      const Sequencer = window.__SeqClass;
+      if (!seq) {
+        seq = new Sequencer(synth);
+        seq.loop = false;
+      }
+      seq.loadNewSongList([{ binary: buf, altName: file.name }]);
+      midiLoaded = true;
+      statusText.textContent = `LOADED: ${file.name}`;
+      updateButtons();
+    } catch (err) {
+      statusText.textContent = `MIDI ERR: ${err.message}`;
     }
-    seq.loadNewSongList([{ binary: buf, altName: file.name }]);
-    midiLoaded = true;
-    seekBar.disabled = false;
-    statusText.textContent = `LOADED: ${file.name}`;
-    updateButtons();
   });
 
   function updateButtons() {
@@ -328,45 +238,13 @@
     statusText.textContent = "STOPPED";
   });
 
-  volBar.addEventListener("input", () => {
-    if (synth) synth.setMainVolume(parseFloat(volBar.value));
-  });
-
-  seekBar.addEventListener("pointerdown", () => { isSeeking = true; });
-  seekBar.addEventListener("pointerup", () => {
-    if (seq && seq.duration > 0) {
-      seq.currentTime = (parseFloat(seekBar.value) / 1000) * seq.duration;
-    }
-    isSeeking = false;
-  });
-
-  function formatTime(sec) {
-    const s = Math.max(0, Math.floor(sec || 0));
-    return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
-  }
-
-  function renderLoop() {
-    if (seq && midiLoaded) {
-      const cur = seq.currentTime || 0;
-      const dur = seq.duration || 0;
-      if (!isSeeking && dur > 0) {
-        seekBar.value = Math.floor((cur / dur) * 1000);
-      }
-      timeDisplay.textContent = `${formatTime(cur)} / ${formatTime(dur)}`;
-    }
-
-    for (let i = 0; i < 16; i++) {
-      if (chLevels[i] > 0.5) {
-        chLevels[i] *= 0.85;
-        chFills[i].style.height = `${Math.floor(chLevels[i])}%`;
-      } else if (chLevels[i] !== 0) {
-        chLevels[i] = 0;
-        chFills[i].style.height = "0%";
-      }
-    }
-    requestAnimationFrame(renderLoop);
-  }
-  requestAnimationFrame(renderLoop);
+  setInterval(() => {
+    if (!seq || !midiLoaded) return;
+    const cur = Math.max(0, Math.floor(seq.currentTime || 0));
+    const dur = Math.max(0, Math.floor(seq.duration || 0));
+    const fmt = n => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
+    timeDisplay.textContent = `${fmt(cur)} / ${fmt(dur)}`;
+  }, 250);
 </script>
 </body>
 </html>
