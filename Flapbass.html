@@ -3,435 +3,309 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Slap Bass Groove Game</title>
+  <title>Bass Tone & GM Lab</title>
   <style>
     body {
       margin: 0;
-      background: #14161f;
-      color: #f4f6fb;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', sans-serif;
+      padding: 16px;
+      background: #13161f;
+      color: #f2f5fc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", sans-serif;
       display: flex;
       justify-content: center;
-      align-items: center;
-      min-height: 100vh;
     }
-    .app {
-      width: 560px;
-      max-width: 95vw;
-      background: #1e2230;
-      border: 2px solid #353c54;
+    .panel {
+      width: 100%;
+      max-width: 580px;
+      background: #1c2130;
+      border: 1px solid #343d57;
       border-radius: 12px;
-      padding: 18px;
+      padding: 16px;
       box-sizing: border-box;
-      box-shadow: 0 12px 30px rgba(0,0,0,0.5);
-    }
-    .header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-      gap: 8px;
-      flex-wrap: wrap;
     }
     h1 {
+      margin: 0 0 12px;
       font-size: 18px;
-      margin: 0;
-      color: #4ef2b8;
+      color: #63e6be;
     }
-    .stats {
-      display: flex;
-      gap: 12px;
-      font-size: 13px;
-      font-weight: bold;
-    }
-    .lane-area {
-      position: relative;
-      height: 220px;
-      background: #10131b;
-      border: 2px solid #2b3146;
+    .section {
+      background: #141824;
+      border: 1px solid #2b334a;
       border-radius: 8px;
-      overflow: hidden;
-      margin-bottom: 14px;
-      transition: box-shadow 0.06s ease-out;
+      padding: 12px;
+      margin-bottom: 12px;
     }
-    .hit-line {
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: 34px;
-      height: 4px;
-      background: #ff5c8a;
-      box-shadow: 0 0 10px #ff5c8a;
-    }
-    .note {
-      position: absolute;
-      width: 74px;
-      height: 26px;
-      border-radius: 6px;
-      font-size: 11px;
+    .section-title {
+      font-size: 12px;
       font-weight: bold;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: #10131b;
-      transform: translateX(-50%);
-      user-select: none;
+      color: #9fb0d4;
+      margin-bottom: 8px;
     }
-    .note.thumb { background: #4ef2b8; }
-    .note.pluck { background: #ffd166; }
-    .note.ghost { background: #9aa5c4; }
-
-    .judgment {
-      position: absolute;
-      top: 12px;
-      right: 14px;
-      font-size: 15px;
-      font-weight: bold;
-      color: #ffd166;
-      max-width: 85%;
-      text-align: right;
-      word-break: break-word;
-    }
-
-    .note-picker {
+    .notes {
       display: flex;
       gap: 6px;
-      margin-bottom: 12px;
       flex-wrap: wrap;
     }
-    .pitch-btn {
+    .note-btn {
       flex: 1;
-      min-width: 48px;
-      padding: 7px 4px;
-      background: #272d40;
-      color: #dce3f5;
-      border: 1px solid #3c4563;
+      min-width: 46px;
+      padding: 8px 4px;
+      border: 1px solid #434f70;
       border-radius: 6px;
-      font-size: 12px;
+      background: #252d42;
+      color: #e8eefc;
       font-weight: bold;
       cursor: pointer;
       touch-action: manipulation;
     }
-    .pitch-btn.active {
-      background: #4ef2b8;
-      color: #10131b;
-      border-color: #4ef2b8;
+    .note-btn.active {
+      background: #63e6be;
+      color: #10141d;
+      border-color: #63e6be;
     }
-
-    .action-row {
+    .pads {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
-      margin-bottom: 12px;
     }
-    .slap-btn {
-      padding: 14px 8px;
+    .pad {
+      padding: 14px 6px;
       border: none;
       border-radius: 8px;
-      font-weight: bold;
       font-size: 13px;
+      font-weight: bold;
+      color: #10141d;
       cursor: pointer;
-      color: #10131b;
-      transition: transform 0.05s;
       touch-action: manipulation;
     }
-    .slap-btn:active { transform: scale(0.96); }
-    .btn-thumb { background: #4ef2b8; }
-    .btn-pluck { background: #ffd166; }
-    .btn-ghost { background: #9aa5c4; }
+    .pad:active { opacity: 0.82; }
+    .pad-thumb { background: #63e6be; }
+    .pad-pluck { background: #ffd43b; }
+    .pad-mute { background: #adb5bd; }
 
-    .bottom-row {
+    .sliders {
+      display: grid;
+      gap: 10px;
+    }
+    .slider-row {
+      display: grid;
+      grid-template-columns: 110px 1fr 56px;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .sf2-row {
       display: flex;
       gap: 8px;
-      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      font-size: 12px;
     }
-    .ctrl-btn {
-      flex: 1;
-      padding: 9px;
-      background: #2b3248;
-      color: #fff;
-      border: 1px solid #444f72;
+    .badge {
+      padding: 4px 8px;
       border-radius: 6px;
+      background: #273047;
+      color: #ffd43b;
       font-weight: bold;
-      cursor: pointer;
-      touch-action: manipulation;
     }
-    .hint {
-      font-size: 11px;
-      color: #9aa5c4;
-      margin-top: 8px;
-      line-height: 1.4;
+    .info {
+      font-size: 12px;
+      color: #b4bfd9;
+      line-height: 1.5;
     }
   </style>
 </head>
 <body>
-<div class="app">
-  <div class="header">
-    <h1>SLAP BASS GROOVE</h1>
-    <div class="stats">
-      <span>SCORE: <span id="score">0</span></span>
-      <span>COMBO: <span id="combo">0</span></span>
+<div class="panel">
+  <h1>BASS TONE & GM LAB</h1>
+
+  <div class="section">
+    <div class="section-title">ROOT PITCH</div>
+    <div class="notes" id="notes"></div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">PLAY PADS (KEY: 1/A, 2/S, 3/D)</div>
+    <div class="pads">
+      <button type="button" class="pad pad-thumb" id="padThumb">THUMB [1 / A]</button>
+      <button type="button" class="pad pad-pluck" id="padPluck">PLUCK [2 / S]</button>
+      <button type="button" class="pad pad-mute" id="padMute">MUTE [3 / D]</button>
     </div>
   </div>
 
-  <div class="note-picker" id="notePicker"></div>
-
-  <div class="lane-area" id="laneArea">
-    <div class="judgment" id="judgment">READY</div>
-    <div class="hit-line"></div>
+  <div class="section">
+    <div class="section-title">TONE & FILTER</div>
+    <div class="sliders">
+      <label class="slider-row">
+        <span>CUTOFF (Hz)</span>
+        <input type="range" id="cutoff" min="180" max="4200" step="10" value="1600">
+        <span id="cutoffVal">1600</span>
+      </label>
+      <label class="slider-row">
+        <span>RESONANCE (Q)</span>
+        <input type="range" id="reso" min="0.5" max="14" step="0.1" value="3.5">
+        <span id="resoVal">3.5</span>
+      </label>
+      <label class="slider-row">
+        <span>DECAY (s)</span>
+        <input type="range" id="decay" min="0.08" max="0.8" step="0.02" value="0.28">
+        <span id="decayVal">0.28</span>
+      </label>
+    </div>
   </div>
 
-  <div class="action-row">
-    <button type="button" class="slap-btn btn-thumb" id="btnThumb">THUMB [A / 1]</button>
-    <button type="button" class="slap-btn btn-pluck" id="btnPluck">PLUCK [S / 2]</button>
-    <button type="button" class="slap-btn btn-ghost" id="btnGhost">GHOST [D / 3]</button>
-  </div>
-
-  <div class="bottom-row">
-    <button type="button" class="ctrl-btn" id="btnStart">START GROOVE</button>
-    <button type="button" class="ctrl-btn" id="btnStop">STOP</button>
-  </div>
-
-  <div class="hint">
-    音階ボタンでルート音を選んで、<b>THUMB</b>（低音サム）と <b>PLUCK</b>（高音プル）、<b>GHOST</b>（ミュート）を叩いてみよう！
+  <div class="section">
+    <div class="section-title">SOUNDFONT (.SF2) SLOT</div>
+    <div class="sf2-row">
+      <input type="file" id="sf2Input" accept=".sf2">
+      <span class="badge" id="sf2Status">SYNTH MODE</span>
+    </div>
+    <div class="info" style="margin-top:8px;">
+      まずは内蔵ベースシンセで音作りをテストできるよ。.sf2 ファイル（GM音源など）を選んだら、ファイル名とサイズを認識して表示するようにしてあるよ。
+    </div>
   </div>
 </div>
 
 <script>
-(function () {
-  const judgmentEl = document.getElementById("judgment");
-  const scoreEl = document.getElementById("score");
-  const comboEl = document.getElementById("combo");
-  const laneArea = document.getElementById("laneArea");
-  const notePicker = document.getElementById("notePicker");
-
-  function showMsg(msg, color = "#ffd166") {
-    if (judgmentEl) {
-      judgmentEl.textContent = msg;
-      judgmentEl.style.color = color;
-    }
-  }
-
-  window.addEventListener("error", (e) => {
-    showMsg("ERR: " + (e.message || "script error"), "#ff5c8a");
-  });
-
-  const NOTES = [
-    { label: "E1", midi: 28 },
-    { label: "G1", midi: 31 },
-    { label: "A1", midi: 33 },
-    { label: "B1", midi: 35 },
-    { label: "C2", midi: 36 },
-    { label: "D2", midi: 38 },
-    { label: "E2", midi: 40 }
+(() => {
+  const PITCHES = [
+    { name: "E1", midi: 28 },
+    { name: "G1", midi: 31 },
+    { name: "A1", midi: 33 },
+    { name: "B1", midi: 35 },
+    { name: "C2", midi: 36 },
+    { name: "D2", midi: 38 },
+    { name: "E2", midi: 40 }
   ];
 
-  let selectedMidi = 40;
+  let currentMidi = 40;
   let audioCtx = null;
-  let score = 0;
-  let combo = 0;
-  let isRunning = false;
-  let spawnTimer = null;
-  let rafId = null;
-  const activeNotes = [];
+
+  const notesEl = document.getElementById("notes");
+  const cutoffEl = document.getElementById("cutoff");
+  const resoEl = document.getElementById("reso");
+  const decayEl = document.getElementById("decay");
+  const cutoffVal = document.getElementById("cutoffVal");
+  const resoVal = document.getElementById("resoVal");
+  const decayVal = document.getElementById("decayVal");
+  const sf2Input = document.getElementById("sf2Input");
+  const sf2Status = document.getElementById("sf2Status");
+
+  [
+    [cutoffEl, cutoffVal],
+    [resoEl, resoVal],
+    [decayEl, decayVal]
+  ].forEach(([inp, out]) => {
+    inp.oninput = () => {
+      out.textContent = inp.value;
+    };
+  });
 
   function ensureAudio() {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return null;
-    if (!audioCtx) {
-      audioCtx = new Ctx();
-    }
-    if (audioCtx.state === "suspended") {
-      audioCtx.resume().catch(() => {});
-    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!audioCtx) audioCtx = new AC();
+    if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
     return audioCtx;
   }
 
-  function midiToFreq(midi) {
-    return 440 * Math.pow(2, (midi - 69) / 12);
-  }
+  function triggerBass(mode, midi = currentMidi) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const dec = parseFloat(decayEl.value) || 0.28;
+    const baseCut = parseFloat(cutoffEl.value) || 1600;
+    const qVal = parseFloat(resoEl.value) || 3.5;
 
-  function triggerHaptic(pattern) {
-    const list = Array.isArray(pattern) ? pattern : [pattern];
-    try {
-      if (navigator && typeof navigator.vibrate === "function") {
-        navigator.vibrate(list);
+    if (mode === "mute") {
+      const len = Math.floor(ctx.sampleRate * 0.045);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
       }
-    } catch (_) {}
-    try {
-      const vib = navigator && (navigator.webkitVibrate || navigator.mozVibrate || navigator.msVibrate);
-      if (typeof vib === "function") {
-        vib.call(navigator, list);
-      }
-    } catch (_) {}
-  }
-
-  function slapFeedback(type) {
-    if (type === "thumb") triggerHaptic([45]);
-    else if (type === "pluck") triggerHaptic([15, 10, 20]);
-    else triggerHaptic([12]);
-
-    if (!laneArea) return;
-    laneArea.style.boxShadow =
-      type === "pluck"
-        ? "inset 0 0 24px rgba(255, 209, 102, 0.5)"
-        : "inset 0 0 24px rgba(78, 242, 184, 0.4)";
-    clearTimeout(window.__slapFlashTimer);
-    window.__slapFlashTimer = setTimeout(() => {
-      laneArea.style.boxShadow = "";
-    }, 80);
-  }
-
-  function playSlap(type, midi = selectedMidi) {
-    try {
-      const ctx = ensureAudio();
-      if (!ctx) return;
-      const now = ctx.currentTime;
-
-      if (type === "ghost") {
-        const bufLen = Math.max(64, Math.floor(ctx.sampleRate * 0.045));
-        const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
-        const data = buf.getChannelData(0);
-        for (let i = 0; i < bufLen; i++) {
-          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufLen * 0.25));
-        }
-        const noise = ctx.createBufferSource();
-        noise.buffer = buf;
-
-        const filter = ctx.createBiquadFilter();
-        filter.type = "bandpass";
-        filter.frequency.setValueAtTime(1400, now);
-        filter.Q.setValueAtTime(3.0, now);
-
-        const gain = ctx.createGain();
-        gain.gain.setValueAtTime(0.25, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
-
-        noise.connect(filter);
-        filter.connect(gain);
-        gain.connect(ctx.destination);
-        noise.start(now);
-        return;
-      }
-
-      const pitchShift = type === "pluck" ? 12 : 0;
-      const baseFreq = midiToFreq(midi + pitchShift);
-
-      const osc = ctx.createOscillator();
-      osc.type = type === "pluck" ? "sawtooth" : "triangle";
-      osc.frequency.setValueAtTime(baseFreq * 1.15, now);
-      osc.frequency.exponentialRampToValueAtTime(baseFreq, now + 0.025);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
 
       const filter = ctx.createBiquadFilter();
-      filter.type = "lowpass";
-      filter.frequency.setValueAtTime(type === "pluck" ? 3600 : 1800, now);
-      filter.frequency.exponentialRampToValueAtTime(type === "pluck" ? 700 : 320, now + 0.22);
-      filter.Q.setValueAtTime(type === "pluck" ? 5.0 : 2.5, now);
+      filter.type = "bandpass";
+      filter.frequency.value = Math.min(4000, baseCut);
+      filter.Q.value = qVal;
 
       const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(type === "pluck" ? 0.3 : 0.38, now + 0.005);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      gain.gain.setValueAtTime(0.26, now);
+      gain.gain.linearRampToValueAtTime(0.0001, now + 0.045);
 
-      osc.connect(filter);
+      src.connect(filter);
       filter.connect(gain);
       gain.connect(ctx.destination);
-
-      osc.start(now);
-      osc.stop(now + 0.3);
-    } catch (e) {
-      showMsg("AUD ERR: " + e.message, "#ff5c8a");
-    }
-  }
-
-  function updateHud() {
-    if (scoreEl) scoreEl.textContent = score;
-    if (comboEl) comboEl.textContent = combo;
-  }
-
-  function judgeHit(type) {
-    playSlap(type, selectedMidi);
-    slapFeedback(type);
-    if (!isRunning) {
-      showMsg(type.toUpperCase() + " (" + NOTES.find(n => n.midi === selectedMidi).label + ")", "#4ef2b8");
+      src.start(now);
       return;
     }
 
-    const hitY = laneArea.clientHeight - 34;
-    let bestIdx = -1;
-    let bestDist = 44;
+    const semi = mode === "pluck" ? midi + 12 : midi;
+    const freq = 440 * Math.pow(2, (semi - 69) / 12);
 
-    for (let i = 0; i < activeNotes.length; i++) {
-      const n = activeNotes[i];
-      if (n.type !== type) continue;
-      const dist = Math.abs(n.y - hitY);
-      if (dist < bestDist) {
-        bestDist = dist;
-        bestIdx = i;
-      }
-    }
+    const osc = ctx.createOscillator();
+    osc.type = mode === "pluck" ? "sawtooth" : "triangle";
+    osc.frequency.setValueAtTime(freq * (mode === "pluck" ? 1.08 : 1.02), now);
+    osc.frequency.linearRampToValueAtTime(freq, now + 0.02);
 
-    if (bestIdx !== -1) {
-      const hitItem = activeNotes[bestIdx];
-      hitItem.el.remove();
-      activeNotes.splice(bestIdx, 1);
-      combo += 1;
-      score += bestDist < 15 ? 100 + combo * 10 : 50 + combo * 5;
-      showMsg(bestDist < 15 ? "PERFECT!" : "GOOD!", bestDist < 15 ? "#4ef2b8" : "#ffd166");
-      updateHud();
-    } else {
-      combo = 0;
-      showMsg("MISS", "#ff5c8a");
-      updateHud();
-    }
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    const startCut = mode === "pluck" ? Math.min(6000, baseCut * 1.6) : baseCut;
+    filter.frequency.setValueAtTime(startCut, now);
+    filter.frequency.linearRampToValueAtTime(220, now + dec);
+    filter.Q.value = qVal;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.32, now + 0.008);
+    gain.gain.linearRampToValueAtTime(0.0001, now + dec);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + dec + 0.02);
   }
 
-  function spawnPatternNote() {
-    if (!laneArea) return;
-    const types = ["thumb", "pluck", "ghost"];
-    const type = types[Math.floor(Math.random() * types.length)];
-    const xMap = { thumb: "22%", pluck: "50%", ghost: "78%" };
+  PITCHES.forEach((p) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "note-btn" + (p.midi === currentMidi ? " active" : "");
+    btn.textContent = p.name;
+    btn.onclick = () => {
+      currentMidi = p.midi;
+      document.querySelectorAll(".note-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      triggerBass("thumb", currentMidi);
+    };
+    notesEl.appendChild(btn);
+  });
 
-    const el = document.createElement("div");
-    el.className = "note " + type;
-    el.textContent = type.toUpperCase();
-    el.style.left = xMap[type];
-    el.style.top = "-28px";
-    laneArea.appendChild(el);
+  document.getElementById("padThumb").onclick = () => triggerBass("thumb");
+  document.getElementById("padPluck").onclick = () => triggerBass("pluck");
+  document.getElementById("padMute").onclick = () => triggerBass("mute");
 
-    activeNotes.push({ type, y: -28, el });
-  }
-
-  function loop() {
-    if (!isRunning || !laneArea) return;
-    const maxY = laneArea.clientHeight;
-
-    for (let i = activeNotes.length - 1; i >= 0; i--) {
-      const n = activeNotes[i];
-      n.y += 2.6;
-      n.el.style.top = n.y + "px";
-
-      if (n.y > maxY) {
-        n.el.remove();
-        activeNotes.splice(i, 1);
-        combo = 0;
-        showMsg("MISS", "#ff5c8a");
-        updateHud();
-      }
+  sf2Input.onchange = () => {
+    const file = sf2Input.files && sf2Input.files[0];
+    if (!file) {
+      sf2Status.textContent = "SYNTH MODE";
+      return;
     }
+    const kb = (file.size / 1024).toFixed(1);
+    sf2Status.textContent = `SF2: ${file.name} (${kb} KB)`;
+  };
 
-    rafId = requestAnimationFrame(loop);
-  }
-
-  function clearNotes() {
-    while (activeNotes.length > 0) {
-      activeNotes.pop().el.remove();
-    }
-  }
-
-  // 音階ボタン生成
-  if (notePicker) {
-    NOTES.forEach((n) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "pitch-btn" + (n.midi === selectedMidi ? " active
+  window.addEventListener("keydown", (e) => {
+    if (e.repeat) return;
+    const k = e.key.toLowerCase();
+    if (k === "1" || k === "a") triggerBass("thumb");
+    else if (k === "2" || k === "s") triggerBass("pluck");
+    else if (k === "3" || k === "d") triggerBass("mute");
+  });
+})();
+</script>
+</body>
+</html>
