@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Slap Bass Groove Game (Haptic Edition)</title>
+  <style>
+    body {
+      margin: 0;
+      background: #14161f;
+      color: #f4f6fb;
+      font-family: 'Segoe UI', 'Hiragino Sans', sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+    .app {
+      width: 560px;
+      max-width: 95vw;
+      background: #1e2230;
+      border: 2px solid #353c54;
+      border-radius: 12px;
+      padding: 18px;
+      box-sizing: border-box;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    h1 {
+      font-size: 18px;
+      margin: 0;
+      color: #4ef2b8;
+    }
+    .stats {
+      display: flex;
+      gap: 12px;
+      font-size: 13px;
+      font-weight: bold;
+    }
+    .lane-area {
+      position: relative;
+      height: 220px;
+      background: #10131b;
+      border: 2px solid #2b3146;
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 14px;
+      transition: box-shadow 0.06s ease-out;
+    }
+    .hit-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 34px;
+      height: 4px;
+      background: #ff5c8a;
+      box-shadow: 0 0 10px #ff5c8a;
+    }
+    .note {
+      position: absolute;
+      width: 74px;
+      height: 26px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #10131b;
+      transform: translateX(-50%);
+      user-select: none;
+    }
+    .note.thumb { background: #4ef2b8; }
+    .note.pluck { background: #ffd166; }
+    .note.ghost { background: #9aa5c4; }
+
+    .judgment {
+      position: absolute;
+      top: 12px;
+      right: 14px;
+      font-size: 16px;
+      font-weight: bold;
+      color: #ffd166;
+      min-height: 24px;
+    }
+
+    .note-picker {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .pitch-btn {
+      flex: 1;
+      min-width: 52px;
+      padding: 7px 4px;
+      background: #272d40;
+      color: #dce3f5;
+      border: 1px solid #3c4563;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .pitch-btn.active {
+      background: #4ef2b8;
+      color: #10131b;
+      border-color: #4ef2b8;
+    }
+
+    .action-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .slap-btn {
+      padding: 14px 8px;
+      border: none;
+      border-radius: 8px;
+      font-weight: bold;
+      font-size: 13px;
+      cursor: pointer;
+      color: #10131b;
+      transition: transform 0.05s;
+      touch-action: manipulation;
+    }
+    .slap-btn:active { transform: scale(0.96); }
+    .btn-thumb { background: #4ef2b8; }
+    .btn-pluck { background: #ffd166; }
+    .btn-ghost { background: #9aa5c4; }
+
+    .bottom-row {
+      display: flex;
+      gap: 8px;
+      justify-content: space-between;
+    }
+    .ctrl-btn {
+      flex: 1;
+      padding: 9px;
+      background: #2b3248;
+      color: #fff;
+      border: 1px solid #444f72;
+      border-radius: 6px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .hint {
+      font-size: 11px;
+      color: #9aa5c4;
+      margin-top: 8px;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>SLAP BASS GROOVE</h1>
+    <div class="stats">
+      <span>SCORE: <span id="score">0</span></span>
+      <span>COMBO: <span id="combo">0</span></span>
+    </div>
+  </div>
+
+  <div class="note-picker" id="notePicker"></div>
+
+  <div class="lane-area" id="laneArea">
+    <div class="judgment" id="judgment">READY</div>
+    <div class="hit-line"></div>
+  </div>
+
+  <div class="action-row">
+    <button class="slap-btn btn-thumb" id="btnThumb">THUMB [A / 1]</button>
+    <button class="slap-btn btn-pluck" id="btnPluck">PLUCK [S / 2]</button>
+    <button class="slap-btn btn-ghost" id="btnGhost">GHOST [D / 3]</button>
+  </div>
+
+  <div class="bottom-row">
+    <button class="ctrl-btn" id="btnStart">START GROOVE</button>
+    <button class="ctrl-btn" id="btnStop">STOP</button>
+  </div>
+
+  <div class="hint">
+    音階ボタンでルート音を選んで、<b>THUMB</b>（低音サム）と <b>PLUCK</b>（高音プル）、<b>GHOST</b>（ミュート）を叩いてみよう！キーボードの <b>A / S / D</b> や <b>1 / 2 / 3</b> でも鳴らせるよ。
+  </div>
+</div>
+
+<script>
+  const NOTES = [
+    { label: "E1", midi: 28 },
+    { label: "G1", midi: 31 },
+    { label: "A1", midi: 33 },
+    { label: "B1", midi: 35 },
+    { label: "C2", midi: 36 },
+    { label: "D2", midi: 38 },
+    { label: "E2", midi: 40 }
+  ];
+
+  let selectedMidi = 40; // E2
+  let audioCtx = null;
+  let score = 0;
+  let combo = 0;
+  let isRunning = false;
+  let spawnTimer = null;
+  let rafId = null;
+  const activeNotes = [];
+
+  const notePicker = document.getElementById("notePicker");
+  const laneArea = document.getElementById("laneArea");
+  const scoreEl = document.getElementById("score");
+  const comboEl = document.getElementById("combo");
+  const judgmentEl = document.getElementById("judgment");
+
+  NOTES.forEach((n) => {
+    const btn = document.createElement("button");
+    btn.className = "pitch-btn" + (n.midi === selectedMidi ? " active" : "");
+    btn.textContent = n.label;
+    btn.addEventListener("click", () => {
+      selectedMidi = n.midi;
+      document.querySelectorAll(".pitch-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      playSlap("thumb", selectedMidi);
+      slapFeedback("ghost");
+    });
+    notePicker.appendChild(btn);
+  });
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
+  }
+
+  function midiToFreq(midi) {
+    return 440 * Math.pow(2, (midi - 69) / 12);
+  }
+
+  function triggerHaptic(pattern = [25]) {
+    const list = Array.isArray(pattern) ? pattern : [pattern];
