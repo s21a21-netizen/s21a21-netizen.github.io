@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>STEM SPLIT + BASS/SF2 INSTRUMENT PREVIEW + MIDI EXPORT</title>
+  <title>TRACK SPLIT + SPOTIFY BASIC PITCH + INSTRUMENT PREVIEW + MIDI</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -39,6 +39,14 @@
     .sub {
       font-size: 12px;
       color: #9cb0d9;
+    }
+    .ai-pill {
+      font-size: 11px;
+      font-weight: bold;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #63e6be, #4dabf7);
+      color: #0e131f;
     }
     .card {
       background: #111622;
@@ -244,19 +252,20 @@
 <div class="app">
   <header>
     <div>
-      <h1>TRACK SPLIT → INSTRUMENT PREVIEW &amp; MIDI</h1>
-      <div class="sub">Keys/Piano・Guitar・Bass・Drums を分離 → 楽器演奏プレビュー＆.mid書き出し</div>
+      <h1>TRACK SPLIT + SPOTIFY BASIC PITCH + MIDI</h1>
+      <div class="sub">4トラック分離 → Basic Pitch ノート抽出 → 楽器プレビュー＆.mid書き出し</div>
     </div>
-    <span class="badge" id="statusBadge">NO AUDIO</span>
+    <span class="ai-pill">SPOTIFY BASIC PITCH</span>
   </header>
 
   <div class="card">
     <div class="row">
-      <input type="file" id="fileInput" accept="audio/*">
+      <input type="file" id="fileInput" accept="audio/*" disabled>
+      <span class="badge" id="modelBadge">MODEL LOADING...</span>
       <button type="button" class="btn stop" id="btnStopPreview" disabled>■ プレビュー停止</button>
     </div>
     <div class="info" id="infoText" style="margin-top:8px;">
-      音声ファイルを選ぶと、4トラックに分けてそれぞれのMIDIノートを抽出し、楽器プレビュー再生や .mid ダウンロードができるよ。
+      Spotify Basic Pitch モデルを読み込み中だよ。読み込み終わったら音声ファイルを選んでね！
     </div>
   </div>
 
@@ -310,18 +319,26 @@
   </div>
 </div>
 
-<script>
-(() => {
+<script type="module">
+  import * as tf from "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/+esm";
+  import {
+    BasicPitch,
+    noteFramesToTime,
+    addPitchBendsToNoteEvents,
+    outputToNotesPoly
+  } from "https://cdn.jsdelivr.net/npm/@spotify/basic-pitch@1.0.1/+esm";
+
+  const MODEL_URL = "https://unpkg.com/@spotify/basic-pitch@1.0.1/model/model.json";
   const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
   const stringMidis = [23, 28, 33, 38, 43]; // 5弦標準: B0 E1 A1 D2 G2
   let activeString = 1;
   let currentFret = 0;
 
   const TRACK_DEFS = [
-    { id: "keys", name: "Keys / Piano", color: "#ffd43b", minMidi: 48, maxMidi: 84 },
-    { id: "guitar", name: "Guitar", color: "#ff922b", minMidi: 40, maxMidi: 76 },
-    { id: "bass", name: "Bass", color: "#63e6be", minMidi: 23, maxMidi: 55 },
-    { id: "drums", name: "Drums / Perc", color: "#4dabf7", minMidi: 35, maxMidi: 49 }
+    { id: "keys", name: "Keys / Piano", color: "#ffd43b", minMidi: 48, maxMidi: 84, minDur: 0.08, mergeGap: 0.10 },
+    { id: "guitar", name: "Guitar", color: "#ff922b", minMidi: 40, maxMidi: 76, minDur: 0.08, mergeGap: 0.10 },
+    { id: "bass", name: "Bass", color: "#63e6be", minMidi: 23, maxMidi: 55, minDur: 0.09, mergeGap: 0.11 },
+    { id: "drums", name: "Drums / Perc", color: "#4dabf7", minMidi: 35, maxMidi: 49, minDur: 0.06, mergeGap: 0.04 }
   ];
 
   const tracks = TRACK_DEFS.map((d) => ({
@@ -330,17 +347,21 @@
     notes: []
   }));
 
+  let basicPitch = null;
+  let modelReady = false;
+
   let audioCtx = null;
   let sf2Samples = [];
   let selectedSampleIdx = -1;
   let parsedMeta = null;
 
   let previewTimers = [];
+  let activeSources = [];
   let isPreviewPlaying = false;
 
   const fileInput = document.getElementById("fileInput");
+  const modelBadge = document.getElementById("modelBadge");
   const btnStopPreview = document.getElementById("btnStopPreview");
-  const statusBadge = document.getElementById("statusBadge");
   const infoText = document.getElementById("infoText");
   const tracksContainer = document.getElementById("tracksContainer");
 
@@ -374,16 +395,19 @@
     return NOTE_NAMES[m % 12] + (Math.floor(m / 12) - 1);
   }
 
-  function freqToMidi(freq) {
-    return Math.round(69 + 12 * Math.log2(freq / 440));
-  }
-
   function ensureAudio() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     if (!audioCtx) audioCtx = new AC();
     if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
     return audioCtx;
+  }
+
+  function trackSource(node) {
+    activeSources.push(node);
+    node.onended = () => {
+      activeSources = activeSources.filter((n) => n !== node);
+    };
   }
 
   function flashString(idx) {
@@ -486,6 +510,129 @@
       triggerInstrument("thumb");
     };
     fretsBar.appendChild(btn);
+  }
+
+  async function initBasicPitch() {
+    try {
+      await tf.ready();
+      basicPitch = new BasicPitch(MODEL_URL);
+      modelReady = true;
+      modelBadge.textContent = "BASIC PITCH READY";
+      fileInput.disabled = false;
+      infoText.textContent = "Basic Pitch モデル準備完了！音声ファイルを選ぶと、4トラック分離＆Basic Pitch推論を始めるよ。";
+    } catch (err) {
+      modelReady = false;
+      modelBadge.textContent = "MODEL ERR";
+      infoText.textContent = "モデル読み込みに失敗: " + (err && err.message ? err.message : "ネットワークを確認してね");
+    }
+  }
+
+  async function resampleMonoTo22050(audioBuffer) {
+    const targetSr = 22050;
+    const duration = Math.max(0.1, audioBuffer.duration);
+    const length = Math.ceil(duration * targetSr);
+    const offline = new OfflineAudioContext(1, length, targetSr);
+    const src = offline.createBufferSource();
+    src.buffer = audioBuffer;
+    src.connect(offline.destination);
+    src.start(0);
+    const rendered = await offline.startRendering();
+    return rendered.getChannelData(0);
+  }
+
+  function cleanTrackNotes(rawNotes, def) {
+    const ranged = [];
+    for (const n of rawNotes) {
+      let m = Math.round(n.pitchMidi);
+      while (m > def.maxMidi && m - 12 >= def.minMidi) m -= 12;
+      while (m < def.minMidi && m + 12 <= def.maxMidi) m += 12;
+      if (m < def.minMidi || m > def.maxMidi) continue;
+      const dur = Math.max(0.02, Number(n.durationSeconds) || 0.1);
+      if (dur < def.minDur) continue;
+      const time = Number(n.startTimeSeconds) || 0;
+      ranged.push({
+        midi: m,
+        time,
+        end: time + dur,
+        vel: Math.min(1, Math.max(0.2, Number(n.amplitude) || 0.6))
+      });
+    }
+
+    ranged.sort((a, b) => a.time - b.time);
+
+    const merged = [];
+    for (const cur of ranged) {
+      const prev = merged[merged.length - 1];
+      if (prev && prev.midi === cur.midi) {
+        const gap = cur.time - prev.end;
+        if (gap >= -0.05 && gap <= def.mergeGap) {
+          prev.end = Math.max(prev.end, cur.end);
+          prev.vel = Math.max(prev.vel, cur.vel);
+          continue;
+        }
+      }
+      merged.push({ ...cur });
+    }
+
+    return merged.map((n) => ({
+      midi: n.midi,
+      time: n.time,
+      dur: Math.max(def.minDur, n.end - n.time),
+      vel: n.vel
+    }));
+  }
+
+  async function extractNotesWithBasicPitch(stemBuffer, def, onProgress) {
+    if (def.id === "drums") {
+      const ch0 = stemBuffer.getChannelData(0);
+      const sr = stemBuffer.sampleRate;
+      const stepSec = 0.08;
+      const winSamples = Math.floor(sr * 0.1);
+      const stepSamples = Math.max(1, Math.floor(sr * stepSec));
+      const hits = [];
+      let prevRms = 0;
+      let lastHit = -1;
+      for (let pos = 0; pos + winSamples < ch0.length; pos += stepSamples) {
+        let sum = 0;
+        for (let i = 0; i < winSamples; i++) sum += ch0[pos + i] * ch0[pos + i];
+        const rms = Math.sqrt(sum / winSamples);
+        const t = pos / sr;
+        if (rms > 0.035 && rms > prevRms * 1.4 && (t - lastHit) > 0.09) {
+          hits.push({
+            midi: rms > 0.12 ? 36 : 38,
+            time: t,
+            dur: 0.14,
+            vel: Math.min(1, Math.max(0.35, rms * 3.2))
+          });
+          lastHit = t;
+        }
+        prevRms = rms;
+      }
+      if (onProgress) onProgress(100);
+      return hits;
+    }
+
+    const mono22k = await resampleMonoTo22050(stemBuffer);
+    const frames = [];
+    const onsets = [];
+    const contours = [];
+
+    await basicPitch.evaluateModel(
+      mono22k,
+      (f, o, c) => {
+        frames.push(...f);
+        onsets.push(...o);
+        contours.push(...c);
+      },
+      (pct) => {
+        if (onProgress) onProgress(Math.round((pct || 0) * 100));
+      }
+    );
+
+    const rawPoly = outputToNotesPoly(frames, onsets, 0.42, 0.28, 5);
+    const withBends = addPitchBendsToNoteEvents(contours, rawPoly);
+    const timed = noteFramesToTime(withBends);
+    return cleanTrackNotes(timed, def);
   }
 
   function readFourCC(dv, offset) {
@@ -596,6 +743,7 @@
     src.connect(filter);
     filter.connect(gain);
     gain.connect(ctx.destination);
+    trackSource(src);
     src.start(now);
     src.stop(now + Math.max(0.06, dec) + 0.03);
     return true;
@@ -638,6 +786,7 @@
       src.connect(filter);
       filter.connect(gain);
       gain.connect(ctx.destination);
+      trackSource(src);
       src.start(now);
       return;
     }
@@ -666,13 +815,11 @@
     osc.stop(now + dec + 0.02);
   }
 
-  // 4トラック分離
   async function splitAudioIntoStems(buf) {
     const ch = Math.min(2, buf.numberOfChannels);
     const len = buf.length;
     const sr = buf.sampleRate;
 
-    // Bass (<= 230Hz)
     const bassCtx = new OfflineAudioContext(ch, len, sr);
     const bassSrc = bassCtx.createBufferSource();
     bassSrc.buffer = buf;
@@ -684,7 +831,6 @@
     bassSrc.start(0);
     const bassBuf = await bassCtx.startRendering();
 
-    // Keys / Piano (240Hz - 3500Hz)
     const keysCtx = new OfflineAudioContext(ch, len, sr);
     const keysSrc = keysCtx.createBufferSource();
     keysSrc.buffer = buf;
@@ -696,7 +842,6 @@
     keysSrc.start(0);
     const keysBuf = await keysCtx.startRendering();
 
-    // Guitar (190Hz - 2700Hz peaking 1350Hz)
     const gtrCtx = new OfflineAudioContext(ch, len, sr);
     const gtrSrc = gtrCtx.createBufferSource();
     gtrSrc.buffer = buf;
@@ -710,7 +855,6 @@
     gtrSrc.start(0);
     const guitarBuf = await gtrCtx.startRendering();
 
-    // Drums / Perc (アタック成分)
     const drumCtx = new OfflineAudioContext(ch, len, sr);
     const drumSrc = drumCtx.createBufferSource();
     drumSrc.buffer = buf;
@@ -734,85 +878,13 @@
     return { keys: keysBuf, guitar: guitarBuf, bass: bassBuf, drums: drumsBuf };
   }
 
-  // トラックごとのMIDIノート抽出
-  function extractNotesForTrack(audioBuffer, trackDef) {
-    const ch0 = audioBuffer.getChannelData(0);
-    const sr = audioBuffer.sampleRate;
-    const stepSec = 0.08;
-    const winSamples = Math.floor(sr * 0.11);
-    const stepSamples = Math.max(1, Math.floor(sr * stepSec));
-
-    // ドラムはアタック検知でパーカッションMIDIノート化
-    if (trackDef.id === "drums") {
-      const hitNotes = [];
-      let prevRms = 0;
-      let lastHitTime = -1;
-      for (let pos = 0; pos + winSamples < ch0.length; pos += stepSamples) {
-        let sum = 0;
-        for (let i = 0; i < winSamples; i++) sum += ch0[pos + i] * ch0[pos + i];
-        const rms = Math.sqrt(sum / winSamples);
-        const t = pos / sr;
-        if (rms > 0.04 && rms > prevRms * 1.45 && (t - lastHitTime) > 0.1) {
-          hitNotes.push({
-            midi: rms > 0.14 ? 36 : 38, // Kick / Snare
-            time: t,
-            dur: 0.14,
-            vel: Math.min(1, Math.max(0.35, rms * 3))
-          });
-          lastHitTime = t;
-        }
-        prevRms = rms;
-      }
-      return hitNotes;
-    }
-
-    // Melodic (Keys / Guitar / Bass) は自己相関ピッチ検出
-    const minFreq = Math.max(28, 440 * Math.pow(2, (trackDef.minMidi - 69) / 12));
-    const maxFreq = Math.min(1600, 440 * Math.pow(2, (trackDef.maxMidi - 69) / 12));
-    const minLag = Math.max(2, Math.floor(sr / maxFreq));
-    const maxLag = Math.min(winSamples - 1, Math.floor(sr / minFreq));
-
-    const frames = [];
-    for (let pos = 0; pos + winSamples < ch0.length; pos += stepSamples) {
-      let sum = 0;
-      for (let i = 0; i < winSamples; i++) sum += ch0[pos + i] * ch0[pos + i];
-      const rms = Math.sqrt(sum / winSamples);
-      if (rms < 0.012) continue;
-
-      let bestLag = -1, bestCorr = -1;
-      for (let lag = minLag; lag <= maxLag; lag++) {
-        let corr = 0;
-        for (let i = 0; i < winSamples - lag; i++) {
-          corr += ch0[pos + i] * ch0[pos + i + lag];
-        }
-        if (corr > bestCorr) { bestCorr = corr; bestLag = lag; }
-      }
-      if (bestLag > 0 && bestCorr > 0) {
-        let midi = freqToMidi(sr / bestLag);
-        while (midi > trackDef.maxMidi && midi - 12 >= trackDef.minMidi) midi -= 12;
-        while (midi < trackDef.minMidi && midi + 12 <= trackDef.maxMidi) midi += 12;
-        if (midi >= trackDef.minMidi && midi <= trackDef.maxMidi) {
-          frames.push({ time: pos / sr, midi, vel: Math.min(1, Math.max(0.35, rms * 3.5)) });
-        }
-      }
-    }
-
-    const merged = [];
-    for (const f of frames) {
-      const prev = merged[merged.length - 1];
-      if (prev && prev.midi === f.midi && (f.time - (prev.time + prev.dur)) < 0.14) {
-        prev.dur = Math.max(0.14, (f.time + stepSec) - prev.time);
-        prev.vel = Math.max(prev.vel, f.vel);
-      } else {
-        merged.push({ midi: f.midi, time: f.time, dur: Math.max(0.15, stepSec * 1.5), vel: f.vel });
-      }
-    }
-    return merged;
-  }
-
   function stopPreview() {
     isPreviewPlaying = false;
     while (previewTimers.length > 0) clearTimeout(previewTimers.pop());
+    while (activeSources.length > 0) {
+      const s = activeSources.pop();
+      try { s.stop(); } catch (_) {}
+    }
     btnStopPreview.disabled = true;
   }
 
@@ -823,7 +895,7 @@
     ensureAudio();
     isPreviewPlaying = true;
     btnStopPreview.disabled = false;
-    statusBadge.textContent = `PREVIEW: ${t.name}`;
+    modelBadge.textContent = `PLAY: ${t.name}`;
 
     const t0 = t.notes[0].time;
     const last = t.notes[t.notes.length - 1];
@@ -841,15 +913,14 @@
 
     const endTimer = setTimeout(() => {
       stopPreview();
-      statusBadge.textContent = "READY";
+      modelBadge.textContent = "BASIC PITCH READY";
     }, totalMs);
     previewTimers.push(endTimer);
   }
 
-  // Standard MIDI File (.mid) バイナリ生成（Format 0, 120 BPM, 480 PPQ）
   function buildMidiBlob(notes, trackTitle = "Track") {
     const ppq = 480;
-    const tempoUsecPerQuarter = 500000; // 120 BPM
+    const tempoUsecPerQuarter = 500000;
     const secToTicks = (sec) => Math.max(0, Math.round((sec / 0.5) * ppq));
 
     function writeVarLen(val) {
@@ -860,13 +931,11 @@
     }
 
     const events = [];
-    // Tempo meta event at tick 0
     events.push({
       tick: 0,
       order: 0,
       bytes: [0xff, 0x51, 0x03, (tempoUsecPerQuarter >> 16) & 0xff, (tempoUsecPerQuarter >> 8) & 0xff, tempoUsecPerQuarter & 0xff]
     });
-    // Track name meta event
     const nameBytes = Array.from(new TextEncoder().encode(trackTitle.slice(0, 32)));
     events.push({
       tick: 0,
@@ -892,20 +961,19 @@
       prevTick = ev.tick;
       trackBytes.push(...writeVarLen(delta), ...ev.bytes);
     }
-    // End of track
     trackBytes.push(0x00, 0xff, 0x2f, 0x00);
 
     const headerChunk = [
-      0x4d, 0x54, 0x68, 0x64, // MThd
-      0x00, 0x00, 0x00, 0x06, // length 6
-      0x00, 0x00,             // format 0
-      0x00, 0x01,             // 1 track
+      0x4d, 0x54, 0x68, 0x64,
+      0x00, 0x00, 0x00, 0x06,
+      0x00, 0x00,
+      0x00, 0x01,
       (ppq >> 8) & 0xff, ppq & 0xff
     ];
 
     const trkLen = trackBytes.length;
     const trackChunk = [
-      0x4d, 0x54, 0x72, 0x6b, // MTrk
+      0x4d, 0x54, 0x72, 0x6b,
       (trkLen >> 24) & 0xff, (trkLen >> 16) & 0xff, (trkLen >> 8) & 0xff, trkLen & 0xff,
       ...trackBytes
     ];
@@ -920,7 +988,7 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${t.id}_track.mid`;
+    a.download = `${t.id}_basicpitch.mid`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -979,16 +1047,14 @@
   fileInput.onchange = async () => {
     stopPreview();
     const file = fileInput.files && fileInput.files[0];
-    if (!file) {
+    if (!file || !modelReady) {
       tracks.forEach((t) => { t.stemBuffer = null; t.notes = []; });
-      statusBadge.textContent = "NO AUDIO";
-      infoText.textContent = "音声ファイルを選ぶと、4トラックに分けて楽器プレビューとMIDI書き出しができるよ。";
       renderTracksUI();
       return;
     }
 
-    statusBadge.textContent = "SPLITTING & MIDI...";
-    infoText.textContent = `${file.name} を4トラックに分けてMIDIノート抽出中...`;
+    fileInput.disabled = true;
+    infoText.textContent = `${file.name} を4トラックに分離中...`;
 
     try {
       const ctx = ensureAudio();
@@ -996,24 +1062,34 @@
       const decoded = await ctx.decodeAudioData(arr);
       const stems = await splitAudioIntoStems(decoded);
 
-      tracks.forEach((t) => {
+      for (const t of tracks) {
         const sb = stems[t.id];
         t.stemBuffer = sb || null;
-        t.notes = sb ? extractNotesForTrack(sb, t) : [];
-      });
+        if (!sb) {
+          t.notes = [];
+          continue;
+        }
+        modelBadge.textContent = `${t.name} AI...`;
+        infoText.textContent = `${t.name} を Spotify Basic Pitch で解析中...`;
+        t.notes = await extractNotesWithBasicPitch(sb, t, (pct) => {
+          modelBadge.textContent = `${t.id.toUpperCase()} ${pct}%`;
+        });
+      }
 
-      statusBadge.textContent = "READY";
-      infoText.textContent = `${file.name} の分離＆MIDI抽出完了！「▶ 楽器プレビュー」で5弦ベース/SF2で鳴らしたり、「MIDI書き出し」で .mid を保存できるよ。`;
+      modelBadge.textContent = "BASIC PITCH READY";
+      infoText.textContent = `${file.name} の分離＆Basic Pitch抽出完了！「▶ 楽器プレビュー」で5弦ベース/SF2で聴いたり、「MIDI書き出し」で .mid を保存できるよ。`;
       renderTracksUI();
     } catch (err) {
-      statusBadge.textContent = "ERR";
+      modelBadge.textContent = "ERR";
       infoText.textContent = "解析エラー: " + (err && err.message ? err.message : "読み込み失敗");
+    } finally {
+      fileInput.disabled = !modelReady;
     }
   };
 
   btnStopPreview.onclick = () => {
     stopPreview();
-    statusBadge.textContent = "READY";
+    if (modelReady) modelBadge.textContent = "BASIC PITCH READY";
   };
 
   document.getElementById("padThumb").onclick = () => triggerInstrument("thumb");
@@ -1083,7 +1159,7 @@
 
   renderStrings();
   renderTracksUI();
-})();
+  initBasicPitch();
 </script>
 </body>
 </html>
