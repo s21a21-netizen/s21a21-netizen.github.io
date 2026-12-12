@@ -1,3 +1,591 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TRACK SPLIT + SPOTIFY BASIC PITCH + MIDI</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: #0f131c;
+      color: #eef3ff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", sans-serif;
+      display: flex;
+      justify-content: center;
+    }
+    .app {
+      width: 100%;
+      max-width: 780px;
+      background: #171d2b;
+      border: 1px solid #2d3752;
+      border-radius: 14px;
+      padding: 18px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    h1 {
+      margin: 0;
+      font-size: 18px;
+      color: #63e6be;
+    }
+    .sub {
+      font-size: 12px;
+      color: #9cb0d9;
+    }
+    .ai-pill {
+      font-size: 11px;
+      font-weight: bold;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #63e6be, #4dabf7);
+      color: #0e131f;
+    }
+    .card {
+      background: #111622;
+      border: 1px solid #263048;
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .section-title {
+      font-size: 12px;
+      font-weight: bold;
+      color: #9fb0d4;
+      margin-bottom: 8px;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .badge {
+      font-size: 12px;
+      font-weight: bold;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #232d45;
+      color: #ffd43b;
+    }
+    .btn {
+      padding: 7px 12px;
+      border-radius: 7px;
+      border: 1px solid #44537a;
+      background: #222b42;
+      color: #f2f6ff;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .btn:hover:not(:disabled) { background: #2c3857; }
+    .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+    .btn.play {
+      background: #63e6be;
+      color: #0d131a;
+      border-color: #63e6be;
+    }
+    .btn.stop {
+      background: #ff6b6b;
+      color: #140c0c;
+      border-color: #ff6b6b;
+    }
+    .btn.midi {
+      background: #ffd43b;
+      color: #111622;
+      border-color: #ffd43b;
+    }
+    .btn.mini {
+      padding: 5px 9px;
+      font-size: 11px;
+    }
+    .tracks {
+      display: grid;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .track {
+      background: #171e2e;
+      border: 1px solid #2b3652;
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .track-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .track-name {
+      font-size: 14px;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .track-meta {
+      font-size: 11px;
+      color: #9cb0d9;
+    }
+    .strings-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+    .string-box {
+      background: #1d2436;
+      border: 1px solid #364161;
+      border-radius: 8px;
+      padding: 8px 4px;
+      text-align: center;
+      transition: transform 0.06s, box-shadow 0.06s, border-color 0.06s;
+      cursor: pointer;
+    }
+    .string-box.active {
+      border-color: #63e6be;
+      box-shadow: 0 0 0 1px #63e6be inset;
+    }
+    .string-box.playing {
+      transform: scale(0.97);
+      box-shadow: 0 0 14px rgba(255, 212, 59, 0.8);
+      border-color: #ffd43b;
+    }
+    .string-label { font-size: 11px; color: #9fb0d4; }
+    .string-note { font-size: 14px; font-weight: bold; color: #ffd43b; margin: 3px 0 5px; }
+    .tune-step { display: flex; justify-content: center; gap: 4px; }
+    .tune-btn {
+      width: 26px;
+      height: 24px;
+      border: 1px solid #49567d;
+      border-radius: 5px;
+      background: #29324a;
+      color: #fff;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .frets {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
+      margin-top: 8px;
+    }
+    .fret-btn {
+      padding: 7px 2px;
+      border: 1px solid #434f70;
+      border-radius: 6px;
+      background: #252d42;
+      color: #e8eefc;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .fret-btn.active {
+      background: #ffd43b;
+      color: #10141d;
+      border-color: #ffd43b;
+    }
+    .pads {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .pad {
+      padding: 11px 6px;
+      border: none;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: bold;
+      color: #10141d;
+      cursor: pointer;
+    }
+    .pad-thumb { background: #63e6be; }
+    .pad-pluck { background: #ffd43b; }
+    .pad-mute { background: #adb5bd; }
+    .sliders {
+      display: grid;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .slider-row {
+      display: grid;
+      grid-template-columns: 115px 1fr 64px;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+    }
+    select {
+      width: 100%;
+      padding: 8px;
+      border-radius: 6px;
+      background: #232b40;
+      color: #f2f5fc;
+      border: 1px solid #445073;
+      font-size: 12px;
+      margin-top: 6px;
+    }
+    .info {
+      font-size: 12px;
+      color: #a7b8dc;
+      line-height: 1.5;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <h1>TRACK SPLIT + SPOTIFY BASIC PITCH + MIDI</h1>
+      <div class="sub">4トラック分離 → Basic Pitch ノート抽出 → 楽器プレビュー＆.mid書き出し</div>
+    </div>
+    <span class="ai-pill">SPOTIFY BASIC PITCH</span>
+  </header>
+
+  <div class="card">
+    <div class="row">
+      <input type="file" id="fileInput" accept="audio/*" disabled>
+      <span class="badge" id="modelBadge">MODEL LOADING...</span>
+      <button type="button" class="btn stop" id="btnStopPreview" disabled>■ プレビュー停止</button>
+    </div>
+    <div class="info" id="infoText" style="margin-top:8px;">
+      Spotify Basic Pitch モデルを読み込み中だよ。読み込み終わったら音声ファイルを選んでね！
+    </div>
+  </div>
+
+  <div class="tracks" id="tracksContainer"></div>
+
+  <div class="card">
+    <div class="section-title">INSTRUMENT PREVIEW ENGINE (5-STRING BASS &amp; SF2 / SYNTH)</div>
+    <div class="strings-grid" id="stringsGrid"></div>
+    <div class="frets" id="fretsBar"></div>
+    <div class="pads">
+      <button type="button" class="pad pad-thumb" id="padThumb">THUMB [1 / A]</button>
+      <button type="button" class="pad pad-pluck" id="padPluck">PLUCK [2 / S]</button>
+      <button type="button" class="pad pad-mute" id="padMute">MUTE [3 / D]</button>
+    </div>
+    <div class="sliders">
+      <label class="slider-row">
+        <span>FINE (cents)</span>
+        <input type="range" id="fineCents" min="-100" max="100" step="1" value="0">
+        <span id="fineVal">0</span>
+      </label>
+      <label class="slider-row">
+        <span>CUTOFF (Hz)</span>
+        <input type="range" id="cutoff" min="180" max="4200" step="10" value="1600">
+        <span id="cutoffVal">1600</span>
+      </label>
+      <label class="slider-row">
+        <span>RESONANCE (Q)</span>
+        <input type="range" id="reso" min="0.5" max="14" step="0.1" value="3.5">
+        <span id="resoVal">3.5</span>
+      </label>
+      <label class="slider-row">
+        <span>DECAY (s)</span>
+        <input type="range" id="decay" min="0.08" max="0.8" step="0.02" value="0.28">
+        <span id="decayVal">0.28</span>
+      </label>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">SOUNDFONT (.SF2) SAMPLE FOR INSTRUMENT PREVIEW</div>
+    <div class="row">
+      <input type="file" id="sf2Input" accept=".sf2">
+      <span class="badge" id="sf2Status">SYNTH MODE</span>
+    </div>
+    <select id="sampleSelect" disabled>
+      <option value="">-- .sf2 を選ぶとサンプル一覧が出るよ --</option>
+    </select>
+    <div class="info" id="sf2Info" style="margin-top:6px;">
+      プレビュー再生中も、SF2サンプルを選んでいればその音色で弾くよ！
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import * as tf from "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/+esm";
+  import {
+    BasicPitch,
+    noteFramesToTime,
+    addPitchBendsToNoteEvents,
+    outputToNotesPoly
+  } from "https://cdn.jsdelivr.net/npm/@spotify/basic-pitch@1.0.1/+esm";
+
+  const MODEL_URL = "https://unpkg.com/@spotify/basic-pitch@1.0.1/model/model.json";
+  const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+  const stringMidis = [23, 28, 33, 38, 43];
+  let activeString = 1;
+  let currentFret = 0;
+
+  const TRACK_DEFS = [
+    { id: "keys", name: "Keys / Piano", color: "#ffd43b", minMidi: 48, maxMidi: 84, minDur: 0.08, mergeGap: 0.10 },
+    { id: "guitar", name: "Guitar", color: "#ff922b", minMidi: 40, maxMidi: 76, minDur: 0.08, mergeGap: 0.10 },
+    { id: "bass", name: "Bass", color: "#63e6be", minMidi: 23, maxMidi: 55, minDur: 0.09, mergeGap: 0.11 },
+    { id: "drums", name: "Drums / Perc", color: "#4dabf7", minMidi: 35, maxMidi: 49, minDur: 0.06, mergeGap: 0.04 }
+  ];
+
+  const tracks = TRACK_DEFS.map((d) => ({
+    ...d,
+    stemBuffer: null,
+    notes: []
+  }));
+
+  let basicPitch = null;
+  let modelReady = false;
+
+  let audioCtx = null;
+  let sf2Samples = [];
+  let selectedSampleIdx = -1;
+  let parsedMeta = null;
+
+  let previewTimers = [];
+  let activeSources = [];
+  let isPreviewPlaying = false;
+
+  const fileInput = document.getElementById("fileInput");
+  const modelBadge = document.getElementById("modelBadge");
+  const btnStopPreview = document.getElementById("btnStopPreview");
+  const infoText = document.getElementById("infoText");
+  const tracksContainer = document.getElementById("tracksContainer");
+
+  const stringsGrid = document.getElementById("stringsGrid");
+  const fretsBar = document.getElementById("fretsBar");
+  const fineEl = document.getElementById("fineCents");
+  const cutoffEl = document.getElementById("cutoff");
+  const resoEl = document.getElementById("reso");
+  const decayEl = document.getElementById("decay");
+  const fineVal = document.getElementById("fineVal");
+  const cutoffVal = document.getElementById("cutoffVal");
+  const resoVal = document.getElementById("resoVal");
+  const decayVal = document.getElementById("decayVal");
+
+  const sf2Input = document.getElementById("sf2Input");
+  const sf2Status = document.getElementById("sf2Status");
+  const sampleSelect = document.getElementById("sampleSelect");
+  const sf2Info = document.getElementById("sf2Info");
+
+  [
+    [fineEl, fineVal],
+    [cutoffEl, cutoffVal],
+    [resoEl, resoVal],
+    [decayEl, decayVal]
+  ].forEach(([inp, out]) => {
+    inp.oninput = () => { out.textContent = inp.value; };
+  });
+
+  function midiToName(midi) {
+    const m = Math.max(0, Math.min(127, Math.round(midi)));
+    return NOTE_NAMES[m % 12] + (Math.floor(m / 12) - 1);
+  }
+
+  function ensureAudio() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!audioCtx) audioCtx = new AC();
+    if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+
+  function trackSource(node) {
+    activeSources.push(node);
+    node.onended = () => {
+      activeSources = activeSources.filter((n) => n !== node);
+    };
+  }
+
+  function flashString(idx) {
+    const box = stringsGrid.querySelector(`.string-box[data-idx="${idx}"]`);
+    if (!box) return;
+    box.classList.add("playing");
+    setTimeout(() => box.classList.remove("playing"), 110);
+  }
+
+  function highlightBestStringForMidi(midi) {
+    let bestIdx = activeString;
+    let bestScore = Infinity;
+    stringMidis.forEach((openMidi, idx) => {
+      const diff = midi - openMidi;
+      const fretPenalty = diff < 0 ? Math.abs(diff) * 4 + 20 : diff > 12 ? (diff - 12) * 2 : diff * 0.5;
+      const score = fretPenalty + idx * 0.15;
+      if (score < bestScore) {
+        bestScore = score;
+        bestIdx = idx;
+      }
+    });
+    activeString = bestIdx;
+    stringsGrid.querySelectorAll(".string-box").forEach((el, i) => {
+      el.classList.toggle("active", i === activeString);
+    });
+    flashString(bestIdx);
+  }
+
+  function getCurrentMidi(mode = "thumb") {
+    const base = stringMidis[activeString] + currentFret;
+    return mode === "pluck" ? base + 12 : base;
+  }
+
+  function renderStrings() {
+    stringsGrid.innerHTML = "";
+    stringMidis.forEach((midi, idx) => {
+      const box = document.createElement("div");
+      box.className = "string-box" + (idx === activeString ? " active" : "");
+      box.dataset.idx = String(idx);
+
+      const lbl = document.createElement("div");
+      lbl.className = "string-label";
+      lbl.textContent = (5 - idx) + "弦";
+
+      const note = document.createElement("div");
+      note.className = "string-note";
+      note.textContent = midiToName(midi);
+
+      const stepRow = document.createElement("div");
+      stepRow.className = "tune-step";
+
+      const minusBtn = document.createElement("button");
+      minusBtn.type = "button";
+      minusBtn.className = "tune-btn";
+      minusBtn.textContent = "-";
+      minusBtn.onclick = (ev) => {
+        ev.stopPropagation();
+        stringMidis[idx] = Math.max(16, stringMidis[idx] - 1);
+        activeString = idx;
+        renderStrings();
+        triggerInstrument("thumb");
+      };
+
+      const plusBtn = document.createElement("button");
+      plusBtn.type = "button";
+      plusBtn.className = "tune-btn";
+      plusBtn.textContent = "+";
+      plusBtn.onclick = (ev) => {
+        ev.stopPropagation();
+        stringMidis[idx] = Math.min(60, stringMidis[idx] + 1);
+        activeString = idx;
+        renderStrings();
+        triggerInstrument("thumb");
+      };
+
+      stepRow.appendChild(minusBtn);
+      stepRow.appendChild(plusBtn);
+
+      box.onclick = () => {
+        activeString = idx;
+        renderStrings();
+        triggerInstrument("thumb");
+      };
+
+      box.appendChild(lbl);
+      box.appendChild(note);
+      box.appendChild(stepRow);
+      stringsGrid.appendChild(box);
+    });
+  }
+
+  for (let f = 0; f <= 6; f++) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "fret-btn" + (f === currentFret ? " active" : "");
+    btn.textContent = f === 0 ? "0F (開放)" : f + "F";
+    btn.onclick = () => {
+      currentFret = f;
+      document.querySelectorAll(".fret-btn").forEach((b, i) => b.classList.toggle("active", i === f));
+      triggerInstrument("thumb");
+    };
+    fretsBar.appendChild(btn);
+  }
+
+  async function initBasicPitch() {
+    try {
+      await tf.ready();
+      if (tf.getBackend() !== "cpu") {
+        await tf.setBackend("cpu");
+        await tf.ready();
+      }
+      basicPitch = new BasicPitch(MODEL_URL);
+      modelReady = true;
+      modelBadge.textContent = "READY (CPU)";
+      fileInput.disabled = false;
+      infoText.textContent = "Basic Pitch (CPU) 準備完了！音声ファイルを選んでね。";
+    } catch (err) {
+      modelReady = false;
+      modelBadge.textContent = "MODEL ERR";
+      infoText.textContent = "モデル読み込みに失敗: " + (err && err.message ? err.message : "初期化エラー");
+    }
+  }
+
+  async function resampleMonoTo22050(audioBuffer) {
+    const targetSr = 22050;
+    const duration = Math.max(0.1, audioBuffer.duration);
+    const length = Math.ceil(duration * targetSr);
+    const offline = new OfflineAudioContext(1, length, targetSr);
+    const src = offline.createBufferSource();
+    src.buffer = audioBuffer;
+    src.connect(offline.destination);
+    src.start(0);
+    const rendered = await offline.startRendering();
+    return rendered.getChannelData(0);
+  }
+
+  function cleanTrackNotes(rawNotes, def) {
+    const ranged = [];
+    for (const n of rawNotes) {
+      let m = Math.round(n.pitchMidi);
+      while (m > def.maxMidi && m - 12 >= def.minMidi) m -= 12;
+      while (m < def.minMidi && m + 12 <= def.maxMidi) m += 12;
+      if (m < def.minMidi || m > def.maxMidi) continue;
+      const dur = Math.max(0.02, Number(n.durationSeconds) || 0.1);
+      if (dur < def.minDur) continue;
+      const time = Number(n.startTimeSeconds) || 0;
+      ranged.push({
+        midi: m,
+        time,
+        end: time + dur,
+        vel: Math.min(1, Math.max(0.2, Number(n.amplitude) || 0.6))
+      });
+    }
+
+    ranged.sort((a, b) => a.time - b.time);
+
+    const merged = [];
+    for (const cur of ranged) {
+      const prev = merged[merged.length - 1];
+      if (prev && prev.midi === cur.midi) {
+        const gap = cur.time - prev.end;
+        if (gap >= -0.05 && gap <= def.mergeGap) {
+          prev.end = Math.max(prev.end, cur.end);
+          prev.vel = Math.max(prev.vel, cur.vel);
+          continue;
+        }
+      }
+      merged.push({ ...cur });
+    }
+
+    return merged.map((n) => ({
+      midi: n.midi,
+      time: n.time,
+      dur: Math.max(def.minDur, n.end - n.time),
+      vel: n.vel
+    }));
+  }
+
   async function runBasicPitchWithFallback(mono22k, onProgress) {
     const frames = [];
     const onsets = [];
@@ -36,3 +624,570 @@
 
     return { frames, onsets, contours };
   }
+
+  async function extractNotesWithBasicPitch(stemBuffer, def, onProgress) {
+    if (def.id === "drums") {
+      const ch0 = stemBuffer.getChannelData(0);
+      const sr = stemBuffer.sampleRate;
+      const stepSec = 0.08;
+      const winSamples = Math.floor(sr * 0.1);
+      const stepSamples = Math.max(1, Math.floor(sr * stepSec));
+      const hits = [];
+      let prevRms = 0;
+      let lastHit = -1;
+      for (let pos = 0; pos + winSamples < ch0.length; pos += stepSamples) {
+        let sum = 0;
+        for (let i = 0; i < winSamples; i++) sum += ch0[pos + i] * ch0[pos + i];
+        const rms = Math.sqrt(sum / winSamples);
+        const t = pos / sr;
+        if (rms > 0.035 && rms > prevRms * 1.4 && (t - lastHit) > 0.09) {
+          hits.push({
+            midi: rms > 0.12 ? 36 : 38,
+            time: t,
+            dur: 0.14,
+            vel: Math.min(1, Math.max(0.35, rms * 3.2))
+          });
+          lastHit = t;
+        }
+        prevRms = rms;
+      }
+      if (onProgress) onProgress(100);
+      return hits;
+    }
+
+    const mono22k = await resampleMonoTo22050(stemBuffer);
+    const { frames, onsets, contours } = await runBasicPitchWithFallback(mono22k, onProgress);
+    const rawPoly = outputToNotesPoly(frames, onsets, 0.42, 0.28, 5);
+    const withBends = addPitchBendsToNoteEvents(contours, rawPoly);
+    const timed = noteFramesToTime(withBends);
+    return cleanTrackNotes(timed, def);
+  }
+
+  function readFourCC(dv, offset) {
+    return String.fromCharCode(
+      dv.getUint8(offset), dv.getUint8(offset + 1), dv.getUint8(offset + 2), dv.getUint8(offset + 3)
+    );
+  }
+
+  function readAscii(dv, offset, len) {
+    let out = "";
+    for (let i = 0; i < len; i++) {
+      const c = dv.getUint8(offset + i);
+      if (c === 0) break;
+      if (c >= 32 && c < 127) out += String.fromCharCode(c);
+    }
+    return out.trim();
+  }
+
+  function parseSF2(arrayBuffer) {
+    const dv = new DataView(arrayBuffer);
+    if (dv.byteLength < 12 || readFourCC(dv, 0) !== "RIFF" || readFourCC(dv, 8) !== "sfbk") {
+      throw new Error("有効なSF2ファイルではありません");
+    }
+    let smplOffset = -1, smplSize = 0, shdrOffset = -1, shdrSize = 0;
+    function scanChunks(start, end) {
+      let pos = start;
+      while (pos + 8 <= end) {
+        const id = readFourCC(dv, pos);
+        const size = dv.getUint32(pos + 4, true);
+        const dataStart = pos + 8;
+        const dataEnd = Math.min(end, dataStart + size);
+        if (id === "LIST" || id === "RIFF") {
+          if (dataStart + 4 <= dataEnd) scanChunks(dataStart + 4, dataEnd);
+        } else if (id === "smpl") {
+          smplOffset = dataStart; smplSize = dataEnd - dataStart;
+        } else if (id === "shdr") {
+          shdrOffset = dataStart; shdrSize = dataEnd - dataStart;
+        }
+        pos = dataStart + size + (size % 2);
+      }
+    }
+    scanChunks(12, dv.byteLength);
+    if (smplOffset < 0 || shdrOffset < 0) throw new Error("smpl または shdr チャンクが見つかりません");
+
+    const recSize = 46;
+    const count = Math.floor(shdrSize / recSize);
+    const totalSamples = Math.floor(smplSize / 2);
+    const list = [];
+    for (let i = 0; i < count; i++) {
+      const base = shdrOffset + i * recSize;
+      const name = readAscii(dv, base, 20);
+      const start = dv.getUint32(base + 20, true);
+      const end = dv.getUint32(base + 24, true);
+      const sampleRate = dv.getUint32(base + 40, true) || 22050;
+      let originalPitch = dv.getUint8(base + 44);
+      if (originalPitch > 127) originalPitch = 60;
+      if (!name || name === "EOS") continue;
+      if (end > start && end <= totalSamples) list.push({ name, start, end, sampleRate, originalPitch });
+    }
+    return { list, smplOffset, totalSamples };
+  }
+
+  function buildAudioBufferFromSample(ctx, sample) {
+    if (!parsedMeta) return null;
+    const len = Math.max(1, Math.min(sample.end - sample.start, parsedMeta.totalSamples - sample.start));
+    const dv = new DataView(parsedMeta.buffer);
+    const audioBuf = ctx.createBuffer(1, len, sample.sampleRate);
+    const ch = audioBuf.getChannelData(0);
+    const baseByte = parsedMeta.smplOffset + sample.start * 2;
+    for (let i = 0; i < len; i++) {
+      const idx = baseByte + i * 2;
+      if (idx + 1 >= dv.byteLength) break;
+      ch[i] = dv.getInt16(idx, true) / 32768;
+    }
+    return audioBuf;
+  }
+
+  function playSF2Sample(ctx, mode, midi, customDecay, vel = 0.8) {
+    if (!parsedMeta || selectedSampleIdx < 0 || !sf2Samples[selectedSampleIdx]) return false;
+    const sample = sf2Samples[selectedSampleIdx];
+    const buf = buildAudioBufferFromSample(ctx, sample);
+    if (!buf) return false;
+
+    const now = ctx.currentTime;
+    const dec = customDecay || parseFloat(decayEl.value) || 0.28;
+    const baseCut = parseFloat(cutoffEl.value) || 1600;
+    const qVal = parseFloat(resoEl.value) || 3.5;
+    const fine = parseFloat(fineEl.value) || 0;
+
+    const targetMidi = mode === "pluck" ? midi + 12 : midi;
+    const ratio = Math.pow(2, ((targetMidi - sample.originalPitch) + fine / 100) / 12);
+
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.setValueAtTime(Math.max(0.12, Math.min(6.0, ratio)), now);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(mode === "mute" ? Math.min(1800, baseCut * 0.7) : baseCut * 1.4, now);
+    filter.frequency.linearRampToValueAtTime(260, now + dec);
+    filter.Q.value = qVal;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime((mode === "mute" ? 0.18 : 0.45) * vel, now + 0.006);
+    gain.gain.linearRampToValueAtTime(0.0001, now + Math.max(0.05, dec));
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    trackSource(src);
+    src.start(now);
+    src.stop(now + Math.max(0.06, dec) + 0.03);
+    return true;
+  }
+
+  function triggerInstrument(mode, explicitMidi = null, customDecay = null, vel = 0.8) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+
+    const midi = explicitMidi !== null ? explicitMidi : getCurrentMidi(mode);
+    const fine = parseFloat(fineEl.value) || 0;
+    const dec = customDecay || parseFloat(decayEl.value) || 0.28;
+    const baseCut = parseFloat(cutoffEl.value) || 1600;
+    const qVal = parseFloat(resoEl.value) || 3.5;
+
+    highlightBestStringForMidi(midi);
+
+    if (mode !== "mute" && playSF2Sample(ctx, mode, midi, dec, vel)) {
+      return;
+    }
+
+    const now = ctx.currentTime;
+    if (mode === "mute") {
+      const len = Math.floor(ctx.sampleRate * 0.045);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
+
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.value = Math.min(4000, baseCut);
+      filter.Q.value = qVal;
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.24 * vel, now);
+      gain.gain.linearRampToValueAtTime(0.0001, now + 0.045);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      trackSource(src);
+      src.start(now);
+      return;
+    }
+
+    const freq = 440 * Math.pow(2, (midi + fine / 100 - 69) / 12);
+    const osc = ctx.createOscillator();
+    osc.type = mode === "pluck" ? "sawtooth" : "triangle";
+    osc.frequency.setValueAtTime(freq * (mode === "pluck" ? 1.08 : 1.02), now);
+    osc.frequency.linearRampToValueAtTime(freq, now + 0.02);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(mode === "pluck" ? Math.min(6000, baseCut * 1.6) : baseCut, now);
+    filter.frequency.linearRampToValueAtTime(220, now + dec);
+    filter.Q.value = qVal;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.32 * vel, now + 0.008);
+    gain.gain.linearRampToValueAtTime(0.0001, now + dec);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + dec + 0.02);
+  }
+
+  async function splitAudioIntoStems(buf) {
+    const ch = Math.min(2, buf.numberOfChannels);
+    const len = buf.length;
+    const sr = buf.sampleRate;
+
+    const bassCtx = new OfflineAudioContext(ch, len, sr);
+    const bassSrc = bassCtx.createBufferSource();
+    bassSrc.buffer = buf;
+    const bassLp1 = bassCtx.createBiquadFilter();
+    bassLp1.type = "lowpass"; bassLp1.frequency.value = 230;
+    const bassLp2 = bassCtx.createBiquadFilter();
+    bassLp2.type = "lowpass"; bassLp2.frequency.value = 230;
+    bassSrc.connect(bassLp1); bassLp1.connect(bassLp2); bassLp2.connect(bassCtx.destination);
+    bassSrc.start(0);
+    const bassBuf = await bassCtx.startRendering();
+
+    const keysCtx = new OfflineAudioContext(ch, len, sr);
+    const keysSrc = keysCtx.createBufferSource();
+    keysSrc.buffer = buf;
+    const keysHp = keysCtx.createBiquadFilter();
+    keysHp.type = "highpass"; keysHp.frequency.value = 240;
+    const keysLp = keysCtx.createBiquadFilter();
+    keysLp.type = "lowpass"; keysLp.frequency.value = 3500;
+    keysSrc.connect(keysHp); keysHp.connect(keysLp); keysLp.connect(keysCtx.destination);
+    keysSrc.start(0);
+    const keysBuf = await keysCtx.startRendering();
+
+    const gtrCtx = new OfflineAudioContext(ch, len, sr);
+    const gtrSrc = gtrCtx.createBufferSource();
+    gtrSrc.buffer = buf;
+    const gtrHp = gtrCtx.createBiquadFilter();
+    gtrHp.type = "highpass"; gtrHp.frequency.value = 190;
+    const gtrLp = gtrCtx.createBiquadFilter();
+    gtrLp.type = "lowpass"; gtrLp.frequency.value = 2700;
+    const gtrMid = gtrCtx.createBiquadFilter();
+    gtrMid.type = "peaking"; gtrMid.frequency.value = 1350; gtrMid.Q.value = 1.4; gtrMid.gain.value = 4.0;
+    gtrSrc.connect(gtrHp); gtrHp.connect(gtrLp); gtrLp.connect(gtrMid); gtrMid.connect(gtrCtx.destination);
+    gtrSrc.start(0);
+    const guitarBuf = await gtrCtx.startRendering();
+
+    const drumCtx = new OfflineAudioContext(ch, len, sr);
+    const drumSrc = drumCtx.createBufferSource();
+    drumSrc.buffer = buf;
+    const drumHp = drumCtx.createBiquadFilter();
+    drumHp.type = "highpass"; drumHp.frequency.value = 120;
+    drumSrc.connect(drumHp); drumHp.connect(drumCtx.destination);
+    drumSrc.start(0);
+    const drumRaw = await drumCtx.startRendering();
+    const drumsBuf = drumCtx.createBuffer(ch, len, sr);
+    for (let c = 0; c < ch; c++) {
+      const sData = drumRaw.getChannelData(c);
+      const dData = drumsBuf.getChannelData(c);
+      let env = 0;
+      for (let i = 0; i < len; i++) {
+        const abs = Math.abs(sData[i]);
+        env = abs > env ? abs : env * 0.996;
+        dData[i] = Math.max(-1, Math.min(1, sData[i] * Math.min(2.2, 0.5 + env * 4.2)));
+      }
+    }
+
+    return { keys: keysBuf, guitar: guitarBuf, bass: bassBuf, drums: drumsBuf };
+  }
+
+  function stopPreview() {
+    isPreviewPlaying = false;
+    while (previewTimers.length > 0) clearTimeout(previewTimers.pop());
+    while (activeSources.length > 0) {
+      const s = activeSources.pop();
+      try { s.stop(); } catch (_) {}
+    }
+    btnStopPreview.disabled = true;
+  }
+
+  function playTrackPreview(trackIdx) {
+    const t = tracks[trackIdx];
+    if (!t || !t.notes.length) return;
+    stopPreview();
+    ensureAudio();
+    isPreviewPlaying = true;
+    btnStopPreview.disabled = false;
+    modelBadge.textContent = `PLAY: ${t.name}`;
+
+    const t0 = t.notes[0].time;
+    const last = t.notes[t.notes.length - 1];
+    const totalMs = Math.max(300, (last.time - t0 + last.dur + 0.25) * 1000);
+
+    t.notes.forEach((n, i) => {
+      const delay = Math.max(0, (n.time - t0) * 1000);
+      const timer = setTimeout(() => {
+        if (!isPreviewPlaying) return;
+        const mode = trackIdx === 3 ? "mute" : (n.vel > 0.82 && i % 2 === 1 ? "pluck" : "thumb");
+        triggerInstrument(mode, n.midi, Math.min(0.75, Math.max(0.1, n.dur)), n.vel);
+      }, delay);
+      previewTimers.push(timer);
+    });
+
+    const endTimer = setTimeout(() => {
+      stopPreview();
+      modelBadge.textContent = "READY (CPU)";
+    }, totalMs);
+    previewTimers.push(endTimer);
+  }
+
+  function buildMidiBlob(notes, trackTitle = "Track") {
+    const ppq = 480;
+    const tempoUsecPerQuarter = 500000;
+    const secToTicks = (sec) => Math.max(0, Math.round((sec / 0.5) * ppq));
+
+    function writeVarLen(val) {
+      let v = Math.max(0, Math.floor(val));
+      const bytes = [v & 0x7f];
+      while ((v >>= 7) > 0) bytes.unshift((v & 0x7f) | 0x80);
+      return bytes;
+    }
+
+    const events = [];
+    events.push({
+      tick: 0,
+      order: 0,
+      bytes: [0xff, 0x51, 0x03, (tempoUsecPerQuarter >> 16) & 0xff, (tempoUsecPerQuarter >> 8) & 0xff, tempoUsecPerQuarter & 0xff]
+    });
+    const nameBytes = Array.from(new TextEncoder().encode(trackTitle.slice(0, 32)));
+    events.push({
+      tick: 0,
+      order: 1,
+      bytes: [0xff, 0x03, ...writeVarLen(nameBytes.length), ...nameBytes]
+    });
+
+    notes.forEach((n) => {
+      const startTick = secToTicks(n.time);
+      const endTick = Math.max(startTick + 60, secToTicks(n.time + n.dur));
+      const midiNote = Math.max(0, Math.min(127, Math.round(n.midi)));
+      const velByte = Math.max(1, Math.min(127, Math.round((n.vel || 0.75) * 100)));
+      events.push({ tick: startTick, order: 3, bytes: [0x90, midiNote, velByte] });
+      events.push({ tick: endTick, order: 2, bytes: [0x80, midiNote, 0x00] });
+    });
+
+    events.sort((a, b) => (a.tick - b.tick) || (a.order - b.order));
+
+    const trackBytes = [];
+    let prevTick = 0;
+    for (const ev of events) {
+      const delta = Math.max(0, ev.tick - prevTick);
+      prevTick = ev.tick;
+      trackBytes.push(...writeVarLen(delta), ...ev.bytes);
+    }
+    trackBytes.push(0x00, 0xff, 0x2f, 0x00);
+
+    const headerChunk = [
+      0x4d, 0x54, 0x68, 0x64,
+      0x00, 0x00, 0x00, 0x06,
+      0x00, 0x00,
+      0x00, 0x01,
+      (ppq >> 8) & 0xff, ppq & 0xff
+    ];
+
+    const trkLen = trackBytes.length;
+    const trackChunk = [
+      0x4d, 0x54, 0x72, 0x6b,
+      (trkLen >> 24) & 0xff, (trkLen >> 16) & 0xff, (trkLen >> 8) & 0xff, trkLen & 0xff,
+      ...trackBytes
+    ];
+
+    return new Blob([new Uint8Array([...headerChunk, ...trackChunk])], { type: "audio/midi" });
+  }
+
+  function exportTrackMidi(trackIdx) {
+    const t = tracks[trackIdx];
+    if (!t || !t.notes.length) return;
+    const blob = buildMidiBlob(t.notes, t.name);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${t.id}_basicpitch.mid`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function renderTracksUI() {
+    tracksContainer.innerHTML = "";
+    tracks.forEach((t, idx) => {
+      const card = document.createElement("div");
+      card.className = "track";
+
+      const top = document.createElement("div");
+      top.className = "track-top";
+
+      const nameEl = document.createElement("div");
+      nameEl.className = "track-name";
+      nameEl.innerHTML = `<span class="dot" style="background:${t.color}"></span><span>${t.name}</span>`;
+
+      const metaEl = document.createElement("div");
+      metaEl.className = "track-meta";
+      const previewNotes = t.notes.slice(0, 8).map((n) => midiToName(n.midi)).join(" ");
+      metaEl.textContent = t.notes.length
+        ? `${t.notes.length} ノート (${previewNotes}${t.notes.length > 8 ? " ..." : ""})`
+        : "ノート未抽出";
+
+      top.appendChild(nameEl);
+      top.appendChild(metaEl);
+
+      const btns = document.createElement("div");
+      btns.className = "row";
+
+      const prevBtn = document.createElement("button");
+      prevBtn.type = "button";
+      prevBtn.className = "btn mini play";
+      prevBtn.textContent = "▶ 楽器プレビュー";
+      prevBtn.disabled = t.notes.length === 0;
+      prevBtn.onclick = () => playTrackPreview(idx);
+
+      const midiBtn = document.createElement("button");
+      midiBtn.type = "button";
+      midiBtn.className = "btn mini midi";
+      midiBtn.textContent = "MIDI書き出し (.mid)";
+      midiBtn.disabled = t.notes.length === 0;
+      midiBtn.onclick = () => exportTrackMidi(idx);
+
+      btns.appendChild(prevBtn);
+      btns.appendChild(midiBtn);
+
+      card.appendChild(top);
+      card.appendChild(btns);
+      tracksContainer.appendChild(card);
+    });
+  }
+
+  fileInput.onchange = async () => {
+    stopPreview();
+    const file = fileInput.files && fileInput.files[0];
+    if (!file || !modelReady) {
+      tracks.forEach((t) => { t.stemBuffer = null; t.notes = []; });
+      renderTracksUI();
+      return;
+    }
+
+    fileInput.disabled = true;
+    infoText.textContent = `${file.name} を4トラックに分離中...`;
+
+    try {
+      const ctx = ensureAudio();
+      const arr = await file.arrayBuffer();
+      const decoded = await ctx.decodeAudioData(arr);
+      const stems = await splitAudioIntoStems(decoded);
+
+      for (const t of tracks) {
+        const sb = stems[t.id];
+        t.stemBuffer = sb || null;
+        if (!sb) {
+          t.notes = [];
+          continue;
+        }
+        modelBadge.textContent = `${t.name} AI...`;
+        infoText.textContent = `${t.name} を Spotify Basic Pitch で解析中...`;
+        t.notes = await extractNotesWithBasicPitch(sb, t, (pct) => {
+          modelBadge.textContent = `${t.id.toUpperCase()} ${pct}%`;
+        });
+      }
+
+      modelBadge.textContent = "READY (CPU)";
+      infoText.textContent = `${file.name} の分離＆Basic Pitch抽出完了！「▶ 楽器プレビュー」で5弦ベース/SF2で聴いたり、「MIDI書き出し」で .mid を保存できるよ。`;
+      renderTracksUI();
+    } catch (err) {
+      modelBadge.textContent = "ERR";
+      infoText.textContent = "解析エラー: " + (err && err.message ? err.message : "読み込み失敗");
+    } finally {
+      fileInput.disabled = !modelReady;
+    }
+  };
+
+  btnStopPreview.onclick = () => {
+    stopPreview();
+    if (modelReady) modelBadge.textContent = "READY (CPU)";
+  };
+
+  document.getElementById("padThumb").onclick = () => triggerInstrument("thumb");
+  document.getElementById("padPluck").onclick = () => triggerInstrument("pluck");
+  document.getElementById("padMute").onclick = () => triggerInstrument("mute");
+
+  sampleSelect.onchange = () => {
+    selectedSampleIdx = parseInt(sampleSelect.value, 10);
+    if (!isNaN(selectedSampleIdx) && sf2Samples[selectedSampleIdx]) {
+      const s = sf2Samples[selectedSampleIdx];
+      sf2Info.textContent = `選択中: ${s.name} (Root MIDI: ${s.originalPitch} / ${s.sampleRate} Hz)`;
+      triggerInstrument("thumb");
+    } else {
+      selectedSampleIdx = -1;
+      sf2Info.textContent = "内蔵シンセモードで鳴らしているよ。";
+    }
+  };
+
+  sf2Input.onchange = async () => {
+    const file = sf2Input.files && sf2Input.files[0];
+    if (!file) {
+      sf2Status.textContent = "SYNTH MODE";
+      sampleSelect.disabled = true;
+      selectedSampleIdx = -1;
+      return;
+    }
+    sf2Status.textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+    try {
+      const buf = await file.arrayBuffer();
+      const parsed = parseSF2(buf);
+      parsedMeta = { buffer: buf, smplOffset: parsed.smplOffset, totalSamples: parsed.totalSamples };
+      sf2Samples = parsed.list;
+
+      sampleSelect.innerHTML = `<option value="">-- 内蔵シンセ（SF2サンプルを使わない） --</option>`;
+      let bassIdx = -1;
+      sf2Samples.forEach((s, idx) => {
+        const opt = document.createElement("option");
+        opt.value = String(idx);
+        opt.textContent = `${idx + 1}: ${s.name} (MIDI ${s.originalPitch})`;
+        sampleSelect.appendChild(opt);
+        if (bassIdx === -1 && /bass|slap|pick|finger/i.test(s.name)) bassIdx = idx;
+      });
+      sampleSelect.disabled = sf2Samples.length === 0;
+      if (bassIdx !== -1) {
+        sampleSelect.value = String(bassIdx);
+        selectedSampleIdx = bassIdx;
+        sf2Info.textContent = `ベース系サンプルを自動選択: ${sf2Samples[bassIdx].name}`;
+      } else if (sf2Samples.length > 0) {
+        sampleSelect.value = "0";
+        selectedSampleIdx = 0;
+        sf2Info.textContent = `${sf2Samples.length} 個のサンプルを検出したよ。`;
+      }
+    } catch (err) {
+      sf2Info.textContent = "SF2解析エラー: " + (err && err.message ? err.message : "読み込み失敗");
+      sampleSelect.disabled = true;
+      selectedSampleIdx = -1;
+    }
+  };
+
+  window.addEventListener("keydown", (e) => {
+    if (e.repeat) return;
+    const k = e.key.toLowerCase();
+    if (k === "1" || k === "a") triggerInstrument("thumb");
+    else if (k === "2" || k === "s") triggerInstrument("pluck");
+    else if (k === "3" || k === "d") triggerInstrument("mute");
+  });
+
+  renderStrings();
+  renderTracksUI();
+  initBasicPitch();
+</script>
+</body>
+</html>
