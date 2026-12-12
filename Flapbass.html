@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>5-String Bass Lab + Ear Copy Auto-Play (Complete)</title>
+  <title>5-String Bass Lab + Basic Pitch AI</title>
   <style>
     body {
       margin: 0;
@@ -16,7 +16,7 @@
     }
     .panel {
       width: 100%;
-      max-width: 640px;
+      max-width: 660px;
       background: #1c2130;
       border: 1px solid #343d57;
       border-radius: 12px;
@@ -27,6 +27,17 @@
       margin: 0 0 12px;
       font-size: 18px;
       color: #63e6be;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .ai-tag {
+      font-size: 11px;
+      background: linear-gradient(135deg, #63e6be, #4dabf7);
+      color: #0e131f;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-weight: bold;
     }
     .section {
       background: #141824;
@@ -60,7 +71,7 @@
     }
     .string-box.playing {
       transform: scale(0.97);
-      box-shadow: 0 0 14px rgba(255, 212, 59, 0.7);
+      box-shadow: 0 0 14px rgba(255, 212, 59, 0.75);
       border-color: #ffd43b;
     }
     .string-label {
@@ -199,6 +210,7 @@
       border: 1px solid #445073;
       font-size: 12px;
       margin-top: 6px;
+      box-sizing: border-box;
     }
     .badge {
       padding: 4px 8px;
@@ -217,20 +229,23 @@
 </head>
 <body>
 <div class="panel">
-  <h1>5-STRING BASS + EAR COPY AUTO-PLAY</h1>
+  <h1>
+    <span>5-STRING BASS + BASIC PITCH</span>
+    <span class="ai-tag">BASIC PITCH AI</span>
+  </h1>
 
   <div class="section">
-    <div class="section-title">EAR COPY (AUDIO FILE → AUTO PLAY)</div>
+    <div class="section-title">AUDIO TRANSCRIPTION AI (SPOTIFY BASIC PITCH)</div>
     <div class="file-row">
       <input type="file" id="audioInput" accept="audio/*">
-      <span class="badge" id="earStatus">NO AUDIO</span>
+      <span class="badge" id="earStatus">MODEL LOADING...</span>
     </div>
     <div class="btn-row">
       <button type="button" class="action-btn primary" id="btnAutoPlay" disabled>耳コピ自動演奏</button>
       <button type="button" class="action-btn" id="btnAutoStop" disabled>停止</button>
     </div>
     <div class="info" id="earNotesOut" style="margin-top:8px;">
-      ベース音の音声ファイルを選ぶと、最初から最後までピッチを解析して自動で弾いてくれるよ！
+      Basic Pitch モデルを準備中だよ。読み込みが終わったら音声ファイルを選んでね！
     </div>
   </div>
 
@@ -286,13 +301,21 @@
       <option value="">-- .sf2 を選ぶとサンプル一覧が出るよ --</option>
     </select>
     <div class="info" id="sf2Info" style="margin-top:8px;">
-      耳コピ自動演奏中も、SF2サンプルを選んでいればその音色で弾くよ！
+      Basic Pitch で抽出したノートも、SF2サンプルを選んでいればその音色で弾くよ！
     </div>
   </div>
 </div>
 
-<script>
-(() => {
+<script type="module">
+  import * as tf from "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/+esm";
+  import {
+    BasicPitch,
+    noteFramesToTime,
+    addPitchBendsToNoteEvents,
+    outputToNotesPoly
+  } from "https://cdn.jsdelivr.net/npm/@spotify/basic-pitch@1.0.1/+esm";
+
+  const MODEL_URL = "https://unpkg.com/@spotify/basic-pitch@1.0.1/model/model.json";
   const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
   const stringMidis = [23, 28, 33, 38, 43]; // 5弦標準: B0 E1 A1 D2 G2
   let activeString = 1;
@@ -303,6 +326,8 @@
   let selectedSampleIdx = -1;
   let parsedMeta = null;
 
+  let basicPitch = null;
+  let modelReady = false;
   let copiedNotes = [];
   let autoPlayTimers = [];
   let isAutoPlaying = false;
@@ -340,10 +365,6 @@
   function midiToName(midi) {
     const m = Math.max(0, Math.min(127, Math.round(midi)));
     return NOTE_NAMES[m % 12] + (Math.floor(m / 12) - 1);
-  }
-
-  function freqToMidi(freq) {
-    return Math.round(69 + 12 * Math.log2(freq / 440));
   }
 
   function getCurrentMidi(mode = "thumb") {
@@ -446,69 +467,69 @@
     const box = stringsGrid.querySelector(`.string-box[data-idx="${idx}"]`);
     if (!box) return;
     box.classList.add("playing");
-    setTimeout(() => box.classList.remove("playing"), 120);
+    setTimeout(() => box.classList.remove("playing"), 110);
   }
 
-  function detectPitchAutocorrelation(samples, sampleRate) {
-    let rms = 0;
-    for (let i = 0; i < samples.length; i++) rms += samples[i] * samples[i];
-    rms = Math.sqrt(rms / samples.length);
-    if (rms < 0.015) return null;
-
-    const minFreq = 35;
-    const maxFreq = 600;
-    const minLag = Math.max(2, Math.floor(sampleRate / maxFreq));
-    const maxLag = Math.min(samples.length - 1, Math.floor(sampleRate / minFreq));
-
-    let bestLag = -1;
-    let bestCorr = -1;
-
-    for (let lag = minLag; lag <= maxLag; lag++) {
-      let corr = 0;
-      for (let i = 0; i < samples.length - lag; i++) {
-        corr += samples[i] * samples[i + lag];
-      }
-      if (corr > bestCorr) {
-        bestCorr = corr;
-        bestLag = lag;
-      }
+  async function initBasicPitch() {
+    try {
+      await tf.ready();
+      basicPitch = new BasicPitch(MODEL_URL);
+      modelReady = true;
+      earStatus.textContent = "BASIC PITCH READY";
+      earNotesOut.textContent = "Basic Pitch モデル読み込み完了！音声ファイルを選んでみてね。";
+    } catch (err) {
+      modelReady = false;
+      earStatus.textContent = "MODEL LOAD ERR";
+      earNotesOut.textContent = "モデル読み込みに失敗: " + (err && err.message ? err.message : "ネットワークを確認してね");
     }
-
-    if (bestLag <= 0 || bestCorr <= 0) return null;
-    return sampleRate / bestLag;
   }
 
-  function extractNotesFromAudioBuffer(audioBuffer) {
-    const ch0 = audioBuffer.getChannelData(0);
-    const sr = audioBuffer.sampleRate;
-    const stepSec = 0.09;
-    const winSamples = Math.floor(sr * 0.12);
-    const stepSamples = Math.max(1, Math.floor(sr * stepSec));
-    const maxScanSec = audioBuffer.duration;
-    const maxSample = Math.floor(sr * maxScanSec);
+  async function resampleMonoTo22050(audioBuffer) {
+    const targetSr = 22050;
+    const duration = Math.max(0.1, audioBuffer.duration);
+    const length = Math.ceil(duration * targetSr);
+    const offline = new OfflineAudioContext(1, length, targetSr);
+    const src = offline.createBufferSource();
+    src.buffer = audioBuffer;
+    src.connect(offline.destination);
+    src.start(0);
+    const rendered = await offline.startRendering();
+    return rendered.getChannelData(0);
+  }
 
-    const rawEvents = [];
-    for (let pos = 0; pos + winSamples < maxSample; pos += stepSamples) {
-      const slice = ch0.subarray(pos, pos + winSamples);
-      const freq = detectPitchAutocorrelation(slice, sr);
-      if (freq) {
-        let midi = freqToMidi(freq);
-        while (midi > 60) midi -= 12;
-        while (midi < 21) midi += 12;
-        rawEvents.push({ time: pos / sr, midi });
-      }
-    }
+  async function transcribeWithBasicPitch(audioBuffer) {
+    if (!modelReady || !basicPitch) throw new Error("Basic Pitch がまだ準備中だよ");
+    const mono22k = await resampleMonoTo22050(audioBuffer);
 
-    const notes = [];
-    for (const ev of rawEvents) {
-      const prev = notes[notes.length - 1];
-      if (prev && prev.midi === ev.midi && (ev.time - (prev.time + prev.dur)) < 0.16) {
-        prev.dur = Math.max(0.14, (ev.time + stepSec) - prev.time);
-      } else {
-        notes.push({ midi: ev.midi, time: ev.time, dur: Math.max(0.16, stepSec * 1.4) });
+    const frames = [];
+    const onsets = [];
+    const contours = [];
+
+    await basicPitch.evaluateModel(
+      mono22k,
+      (f, o, c) => {
+        frames.push(...f);
+        onsets.push(...o);
+        contours.push(...c);
+      },
+      (pct) => {
+        const p = Math.round((pct || 0) * 100);
+        earStatus.textContent = `INFER ${p}%`;
       }
-    }
-    return notes;
+    );
+
+    const rawPoly = outputToNotesPoly(frames, onsets, 0.45, 0.3, 5);
+    const withBends = addPitchBendsToNoteEvents(contours, rawPoly);
+    const timed = noteFramesToTime(withBends);
+
+    return timed
+      .map((n) => ({
+        midi: Math.max(21, Math.min(84, Math.round(n.pitchMidi))),
+        time: Number(n.startTimeSeconds) || 0,
+        dur: Math.max(0.12, Number(n.durationSeconds) || 0.2),
+        amp: Math.min(1, Math.max(0.2, Number(n.amplitude) || 0.6))
+      }))
+      .sort((a, b) => a.time - b.time);
   }
 
   function readFourCC(dv, offset) {
@@ -717,15 +738,15 @@
 
     const firstTime = copiedNotes[0].time;
     const lastNote = copiedNotes[copiedNotes.length - 1];
-    const totalMs = Math.max(300, (lastNote.time - firstTime + lastNote.dur + 0.2) * 1000);
+    const totalMs = Math.max(300, (lastNote.time - firstTime + lastNote.dur + 0.25) * 1000);
 
     copiedNotes.forEach((n, i) => {
       const delayMs = Math.max(0, (n.time - firstTime) * 1000);
       const t = setTimeout(() => {
         if (!isAutoPlaying) return;
-        const mode = i % 4 === 2 ? "pluck" : "thumb";
-        triggerBass(mode, n.midi, Math.min(0.6, Math.max(0.12, n.dur)));
-        earStatus.textContent = `PLAYING ${i + 1}/${copiedNotes.length}: ${midiToName(n.midi)}`;
+        const mode = n.amp > 0.78 ? "pluck" : "thumb";
+        triggerBass(mode, n.midi, Math.min(0.65, Math.max(0.12, n.dur)));
+        earStatus.textContent = `PLAY ${i + 1}/${copiedNotes.length}: ${midiToName(n.midi)}`;
       }, delayMs);
       autoPlayTimers.push(t);
     });
@@ -742,34 +763,38 @@
     const file = audioInput.files && audioInput.files[0];
     if (!file) {
       copiedNotes = [];
-      earStatus.textContent = "NO AUDIO";
+      earStatus.textContent = modelReady ? "BASIC PITCH READY" : "MODEL LOADING...";
       btnAutoPlay.disabled = true;
       return;
     }
+    if (!modelReady) {
+      earStatus.textContent = "WAIT MODEL";
+      earNotesOut.textContent = "まだ Basic Pitch モデルを読み込み中だから、少し待ってからもう一度選んでね。";
+      return;
+    }
 
-    earStatus.textContent = "ANALYZING...";
-    earNotesOut.textContent = `${file.name} を最初から最後まで耳コピ解析中...`;
+    earStatus.textContent = "TRANSCRIBING...";
+    earNotesOut.textContent = `${file.name} を Basic Pitch で推論中...`;
+    btnAutoPlay.disabled = true;
 
     try {
       const ctx = ensureAudio();
       const arrayBuf = await file.arrayBuffer();
       const decoded = await ctx.decodeAudioData(arrayBuf.slice(0));
-      copiedNotes = extractNotesFromAudioBuffer(decoded);
+      copiedNotes = await transcribeWithBasicPitch(decoded);
 
       if (copiedNotes.length > 0) {
-        const preview = copiedNotes.slice(0, 14).map((n) => midiToName(n.midi)).join(" → ");
+        const preview = copiedNotes.slice(0, 16).map((n) => midiToName(n.midi)).join(" → ");
         earStatus.textContent = `READY (${copiedNotes.length} NOTES)`;
-        earNotesOut.textContent = `全 ${copiedNotes.length} ノート抽出: ${preview}${copiedNotes.length > 14 ? " ..." : ""}`;
+        earNotesOut.textContent = `Basic Pitch 抽出 (${copiedNotes.length}音): ${preview}${copiedNotes.length > 16 ? " ..." : ""}`;
         btnAutoPlay.disabled = false;
       } else {
-        earStatus.textContent = "NO PITCH";
-        earNotesOut.textContent = "音程がはっきり拾えなかったよ。単音ベースの録音やWAV/MP3で試してみてね！";
-        btnAutoPlay.disabled = true;
+        earStatus.textContent = "NO NOTES";
+        earNotesOut.textContent = "ノートが検出できなかったよ。別の音声ファイルで試してみてね！";
       }
     } catch (err) {
-      earStatus.textContent = "DECODE ERR";
-      earNotesOut.textContent = "音声デコードに失敗: " + (err && err.message ? err.message : "非対応形式かも");
-      btnAutoPlay.disabled = true;
+      earStatus.textContent = "ERR";
+      earNotesOut.textContent = "解析エラー: " + (err && err.message ? err.message : "処理に失敗しました");
     }
   };
 
@@ -843,7 +868,7 @@
   });
 
   renderStrings();
-})();
+  initBasicPitch();
 </script>
 </body>
 </html>
