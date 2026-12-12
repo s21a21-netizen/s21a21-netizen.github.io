@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>5-String Bass Tuning & SF2 Lab</title>
+  <title>5-String Bass Lab + Ear Copy Auto-Play</title>
   <style>
     body {
       margin: 0;
@@ -16,7 +16,7 @@
     }
     .panel {
       width: 100%;
-      max-width: 620px;
+      max-width: 640px;
       background: #1c2130;
       border: 1px solid #343d57;
       border-radius: 12px;
@@ -52,10 +52,16 @@
       border-radius: 8px;
       padding: 8px 4px;
       text-align: center;
+      transition: transform 0.06s, box-shadow 0.06s;
     }
     .string-box.active {
       border-color: #63e6be;
       box-shadow: 0 0 0 1px #63e6be inset;
+    }
+    .string-box.playing {
+      transform: scale(0.97);
+      box-shadow: 0 0 14px rgba(255, 212, 59, 0.7);
+      border-color: #ffd43b;
     }
     .string-label {
       font-size: 11px;
@@ -150,13 +156,39 @@
       gap: 8px;
       font-size: 12px;
     }
-    .sf2-row {
+    .file-row {
       display: flex;
       gap: 8px;
       align-items: center;
       flex-wrap: wrap;
       font-size: 12px;
       margin-bottom: 8px;
+    }
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .action-btn {
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid #4c5980;
+      background: #28324b;
+      color: #fff;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .action-btn.primary {
+      background: #ffd43b;
+      color: #10141d;
+      border-color: #ffd43b;
+    }
+    .action-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
     }
     select {
       width: 100%;
@@ -179,12 +211,28 @@
       font-size: 12px;
       color: #b4bfd9;
       line-height: 1.5;
+      word-break: break-word;
     }
   </style>
 </head>
 <body>
 <div class="panel">
-  <h1>5-STRING BASS TUNING &amp; SF2 LAB</h1>
+  <h1>5-STRING BASS + EAR COPY AUTO-PLAY</h1>
+
+  <div class="section">
+    <div class="section-title">EAR COPY (AUDIO FILE → AUTO PLAY)</div>
+    <div class="file-row">
+      <input type="file" id="audioInput" accept="audio/*">
+      <span class="badge" id="earStatus">NO AUDIO</span>
+    </div>
+    <div class="btn-row">
+      <button type="button" class="action-btn primary" id="btnAutoPlay" disabled>耳コピ自動演奏</button>
+      <button type="button" class="action-btn" id="btnAutoStop" disabled>停止</button>
+    </div>
+    <div class="info" id="earNotesOut" style="margin-top:8px;">
+      ベース音の音声ファイルを選ぶと、ピッチを解析して音階列を作り、自動で弾いてくれるよ！
+    </div>
+  </div>
 
   <div class="section">
     <div class="section-title">STRING TUNING (5S → 1S) &amp; FRET</div>
@@ -229,7 +277,7 @@
 
   <div class="section">
     <div class="section-title">SOUNDFONT (.SF2) SAMPLE PLAYBACK</div>
-    <div class="sf2-row">
+    <div class="file-row">
       <input type="file" id="sf2Input" accept=".sf2">
       <span class="badge" id="sf2Status">SYNTH MODE</span>
     </div>
@@ -238,7 +286,7 @@
       <option value="">-- .sf2 を選ぶとサンプル一覧が出るよ --</option>
     </select>
     <div class="info" id="sf2Info" style="margin-top:8px;">
-      各弦の - / + でチューニングを変えると、選択中の弦とフレット（0F〜6F）で音程がリアルタイムに変わるよ！
+      耳コピ自動演奏中も、SF2サンプルを選んでいればその音色で弾くよ！
     </div>
   </div>
 </div>
@@ -246,15 +294,18 @@
 <script>
 (() => {
   const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-  // 5弦ベース標準チューニング (B0=23, E1=28, A1=33, D2=38, G2=43)
-  const stringMidis = [23, 28, 33, 38, 43];
-  let activeString = 1; // E1
+  const stringMidis = [23, 28, 33, 38, 43]; // 5弦標準: B0 E1 A1 D2 G2
+  let activeString = 1;
   let currentFret = 0;
 
   let audioCtx = null;
   let sf2Samples = [];
   let selectedSampleIdx = -1;
   let parsedMeta = null;
+
+  let copiedNotes = []; // { midi, time, dur }
+  let autoPlayTimers = [];
+  let isAutoPlaying = false;
 
   const stringsGrid = document.getElementById("stringsGrid");
   const fretsBar = document.getElementById("fretsBar");
@@ -271,28 +322,33 @@
   const sampleSelect = document.getElementById("sampleSelect");
   const sf2Info = document.getElementById("sf2Info");
 
+  const audioInput = document.getElementById("audioInput");
+  const earStatus = document.getElementById("earStatus");
+  const btnAutoPlay = document.getElementById("btnAutoPlay");
+  const btnAutoStop = document.getElementById("btnAutoStop");
+  const earNotesOut = document.getElementById("earNotesOut");
+
   [
     [fineEl, fineVal],
     [cutoffEl, cutoffVal],
     [resoEl, resoVal],
     [decayEl, decayVal]
   ].forEach(([inp, out]) => {
-    inp.oninput = () => {
-      out.textContent = inp.value;
-    };
+    inp.oninput = () => { out.textContent = inp.value; };
   });
 
   function midiToName(midi) {
     const m = Math.max(0, Math.min(127, Math.round(midi)));
-    const name = NOTE_NAMES[m % 12];
-    const oct = Math.floor(m / 12) - 1;
-    return name + oct;
+    return NOTE_NAMES[m % 12] + (Math.floor(m / 12) - 1);
+  }
+
+  function freqToMidi(freq) {
+    return Math.round(69 + 12 * Math.log2(freq / 440));
   }
 
   function getCurrentMidi(mode = "thumb") {
     const base = stringMidis[activeString] + currentFret;
-    if (mode === "pluck") return base + 12;
-    return base;
+    return mode === "pluck" ? base + 12 : base;
   }
 
   function renderStrings() {
@@ -300,6 +356,7 @@
     stringMidis.forEach((midi, idx) => {
       const box = document.createElement("div");
       box.className = "string-box" + (idx === activeString ? " active" : "");
+      box.dataset.idx = String(idx);
 
       const lbl = document.createElement("div");
       lbl.className = "string-label";
@@ -371,9 +428,7 @@
     btn.textContent = f === 0 ? "0F (開放)" : f + "F";
     btn.onclick = () => {
       currentFret = f;
-      document.querySelectorAll(".fret-btn").forEach((b, i) => {
-        b.classList.toggle("active", i === f);
-      });
+      document.querySelectorAll(".fret-btn").forEach((b, i) => b.classList.toggle("active", i === f));
       triggerBass("thumb");
     };
     fretsBar.appendChild(btn);
@@ -387,12 +442,81 @@
     return audioCtx;
   }
 
+  function flashString(idx) {
+    const box = stringsGrid.querySelector(`.string-box[data-idx="${idx}"]`);
+    if (!box) return;
+    box.classList.add("playing");
+    setTimeout(() => box.classList.remove("playing"), 120);
+  }
+
+  // 自己相関による簡易ピッチ検出（ベース帯域 35Hz〜500Hz 中心）
+  function detectPitchAutocorrelation(samples, sampleRate) {
+    let rms = 0;
+    for (let i = 0; i < samples.length; i++) rms += samples[i] * samples[i];
+    rms = Math.sqrt(rms / samples.length);
+    if (rms < 0.015) return null; // 無音・小音量
+
+    const minFreq = 35;
+    const maxFreq = 600;
+    const minLag = Math.max(2, Math.floor(sampleRate / maxFreq));
+    const maxLag = Math.min(samples.length - 1, Math.floor(sampleRate / minFreq));
+
+    let bestLag = -1;
+    let bestCorr = -1;
+
+    for (let lag = minLag; lag <= maxLag; lag++) {
+      let corr = 0;
+      for (let i = 0; i < samples.length - lag; i++) {
+        corr += samples[i] * samples[i + lag];
+      }
+      if (corr > bestCorr) {
+        bestCorr = corr;
+        bestLag = lag;
+      }
+    }
+
+    if (bestLag <= 0 || bestCorr <= 0) return null;
+    return sampleRate / bestLag;
+  }
+
+  function extractNotesFromAudioBuffer(audioBuffer) {
+    const ch0 = audioBuffer.getChannelData(0);
+    const sr = audioBuffer.sampleRate;
+    const stepSec = 0.09; // 90ms刻みで耳コピ解析
+    const winSamples = Math.floor(sr * 0.12);
+    const stepSamples = Math.max(1, Math.floor(sr * stepSec));
+    const maxScanSec = Math.min(audioBuffer.duration, 25); // 最大25秒まで解析
+    const maxSample = Math.floor(sr * maxScanSec);
+
+    const rawEvents = [];
+    for (let pos = 0; pos + winSamples < maxSample; pos += stepSamples) {
+      const slice = ch0.subarray(pos, pos + winSamples);
+      const freq = detectPitchAutocorrelation(slice, sr);
+      if (freq) {
+        let midi = freqToMidi(freq);
+        // ベース帯域に寄せる（高すぎる倍音誤認を抑える）
+        while (midi > 60) midi -= 12;
+        while (midi < 21) midi += 12;
+        rawEvents.push({ time: pos / sr, midi });
+      }
+    }
+
+    // 連続する同じ音程をまとめてノート化
+    const notes = [];
+    for (const ev of rawEvents) {
+      const prev = notes[notes.length - 1];
+      if (prev && prev.midi === ev.midi && (ev.time - (prev.time + prev.dur)) < 0.16) {
+        prev.dur = Math.max(0.14, (ev.time + stepSec) - prev.time);
+      } else {
+        notes.push({ midi: ev.midi, time: ev.time, dur: Math.max(0.16, stepSec * 1.4) });
+      }
+    }
+    return notes.slice(0, 80);
+  }
+
   function readFourCC(dv, offset) {
     return String.fromCharCode(
-      dv.getUint8(offset),
-      dv.getUint8(offset + 1),
-      dv.getUint8(offset + 2),
-      dv.getUint8(offset + 3)
+      dv.getUint8(offset), dv.getUint8(offset + 1), dv.getUint8(offset + 2), dv.getUint8(offset + 3)
     );
   }
 
@@ -411,9 +535,7 @@
     if (dv.byteLength < 12 || readFourCC(dv, 0) !== "RIFF" || readFourCC(dv, 8) !== "sfbk") {
       throw new Error("有効なSF2ファイルではありません");
     }
-
     let smplOffset = -1, smplSize = 0, shdrOffset = -1, shdrSize = 0;
-
     function scanChunks(start, end) {
       let pos = start;
       while (pos + 8 <= end) {
@@ -421,30 +543,23 @@
         const size = dv.getUint32(pos + 4, true);
         const dataStart = pos + 8;
         const dataEnd = Math.min(end, dataStart + size);
-
         if (id === "LIST" || id === "RIFF") {
           if (dataStart + 4 <= dataEnd) scanChunks(dataStart + 4, dataEnd);
         } else if (id === "smpl") {
-          smplOffset = dataStart;
-          smplSize = dataEnd - dataStart;
+          smplOffset = dataStart; smplSize = dataEnd - dataStart;
         } else if (id === "shdr") {
-          shdrOffset = dataStart;
-          shdrSize = dataEnd - dataStart;
+          shdrOffset = dataStart; shdrSize = dataEnd - dataStart;
         }
         pos = dataStart + size + (size % 2);
       }
     }
-
     scanChunks(12, dv.byteLength);
-    if (smplOffset < 0 || shdrOffset < 0) {
-      throw new Error("smpl または shdr チャンクが見つかりません");
-    }
+    if (smplOffset < 0 || shdrOffset < 0) throw new Error("smpl または shdr チャンクが見つかりません");
 
     const recSize = 46;
     const count = Math.floor(shdrSize / recSize);
     const totalSamples = Math.floor(smplSize / 2);
     const list = [];
-
     for (let i = 0; i < count; i++) {
       const base = shdrOffset + i * recSize;
       const name = readAscii(dv, base, 20);
@@ -453,13 +568,9 @@
       const sampleRate = dv.getUint32(base + 40, true) || 22050;
       let originalPitch = dv.getUint8(base + 44);
       if (originalPitch > 127) originalPitch = 60;
-
       if (!name || name === "EOS") continue;
-      if (end > start && end <= totalSamples) {
-        list.push({ name, start, end, sampleRate, originalPitch });
-      }
+      if (end > start && end <= totalSamples) list.push({ name, start, end, sampleRate, originalPitch });
     }
-
     return { list, smplOffset, totalSamples };
   }
 
@@ -470,7 +581,6 @@
     const audioBuf = ctx.createBuffer(1, len, sample.sampleRate);
     const ch = audioBuf.getChannelData(0);
     const baseByte = parsedMeta.smplOffset + sample.start * 2;
-
     for (let i = 0; i < len; i++) {
       const idx = baseByte + i * 2;
       if (idx + 1 >= dv.byteLength) break;
@@ -479,21 +589,20 @@
     return audioBuf;
   }
 
-  function playSF2Sample(ctx, mode, midi) {
+  function playSF2Sample(ctx, mode, midi, customDecay) {
     if (!parsedMeta || selectedSampleIdx < 0 || !sf2Samples[selectedSampleIdx]) return false;
     const sample = sf2Samples[selectedSampleIdx];
     const buf = buildAudioBufferFromSample(ctx, sample);
     if (!buf) return false;
 
     const now = ctx.currentTime;
-    const dec = parseFloat(decayEl.value) || 0.28;
+    const dec = customDecay || parseFloat(decayEl.value) || 0.28;
     const baseCut = parseFloat(cutoffEl.value) || 1600;
     const qVal = parseFloat(resoEl.value) || 3.5;
     const fine = parseFloat(fineEl.value) || 0;
 
-    // 選択した弦＋フレットのMIDI音程とセント微調整を反映
-    const semitoneDiff = (midi - sample.originalPitch) + (fine / 100);
-    const ratio = Math.pow(2, semitoneDiff / 12);
+    const targetMidi = mode === "pluck" ? midi + 12 : midi;
+    const ratio = Math.pow(2, ((targetMidi - sample.originalPitch) + fine / 100) / 12);
 
     const src = ctx.createBufferSource();
     src.buffer = buf;
@@ -518,17 +627,29 @@
     return true;
   }
 
-  function triggerBass(mode) {
+  function triggerBass(mode, explicitMidi = null, customDecay = null) {
     const ctx = ensureAudio();
     if (!ctx) return;
 
-    const midi = getCurrentMidi(mode);
+    const midi = explicitMidi !== null ? explicitMidi : getCurrentMidi(mode);
     const fine = parseFloat(fineEl.value) || 0;
-    const dec = parseFloat(decayEl.value) || 0.28;
+    const dec = customDecay || parseFloat(decayEl.value) || 0.28;
     const baseCut = parseFloat(cutoffEl.value) || 1600;
     const qVal = parseFloat(resoEl.value) || 3.5;
 
-    if (mode !== "mute" && playSF2Sample(ctx, mode, midi)) {
+    // 近い弦を選んで光らせる
+    let nearestIdx = activeString;
+    let bestDiff = 999;
+    stringMidis.forEach((sm, idx) => {
+      const diff = Math.abs((midi % 12) - (sm % 12));
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        nearestIdx = idx;
+      }
+    });
+    flashString(nearestIdx);
+
+    if (mode !== "mute" && playSF2Sample(ctx, mode, midi, dec)) {
       return;
     }
 
@@ -581,6 +702,84 @@
     osc.stop(now + dec + 0.02);
   }
 
+  function stopAutoPlay() {
+    isAutoPlaying = false;
+    while (autoPlayTimers.length > 0) {
+      clearTimeout(autoPlayTimers.pop());
+    }
+    btnAutoStop.disabled = true;
+    if (copiedNotes.length > 0) btnAutoPlay.disabled = false;
+  }
+
+  function startAutoPlay() {
+    if (!copiedNotes.length) return;
+    stopAutoPlay();
+    ensureAudio();
+    isAutoPlaying = true;
+    btnAutoPlay.disabled = true;
+    btnAutoStop.disabled = false;
+
+    const firstTime = copiedNotes[0].time;
+    const lastNote = copiedNotes[copiedNotes.length - 1];
+    const totalMs = Math.max(300, (lastNote.time - firstTime + lastNote.dur + 0.2) * 1000);
+
+    copiedNotes.forEach((n, i) => {
+      const delayMs = Math.max(0, (n.time - firstTime) * 1000);
+      const t = setTimeout(() => {
+        if (!isAutoPlaying) return;
+        const mode = i % 4 === 2 ? "pluck" : "thumb";
+        triggerBass(mode, n.midi, Math.min(0.6, Math.max(0.12, n.dur)));
+        earStatus.textContent = `PLAYING: ${midiToName(n.midi)}`;
+      }, delayMs);
+      autoPlayTimers.push(t);
+    });
+
+    const endTimer = setTimeout(() => {
+      stopAutoPlay();
+      earStatus.textContent = `READY (${copiedNotes.length} NOTES)`;
+    }, totalMs);
+    autoPlayTimers.push(endTimer);
+  }
+
+  audioInput.onchange = async () => {
+    stopAutoPlay();
+    const file = audioInput.files && audioInput.files[0];
+    if (!file) {
+      copiedNotes = [];
+      earStatus.textContent = "NO AUDIO";
+      btnAutoPlay.disabled = true;
+      return;
+    }
+
+    earStatus.textContent = "ANALYZING...";
+    earNotesOut.textContent = `${file.name} を耳コピ解析中...`;
+
+    try {
+      const ctx = ensureAudio();
+      const arrayBuf = await file.arrayBuffer();
+      const decoded = await ctx.decodeAudioData(arrayBuf.slice(0));
+      copiedNotes = extractNotesFromAudioBuffer(decoded);
+
+      if (copiedNotes.length > 0) {
+        const preview = copiedNotes.slice(0, 14).map((n) => midiToName(n.midi)).join(" → ");
+        earStatus.textContent = `READY (${copiedNotes.length} NOTES)`;
+        earNotesOut.textContent = `抽出フレーズ: ${preview}${copiedNotes.length > 14 ? " ..." : ""}`;
+        btnAutoPlay.disabled = false;
+      } else {
+        earStatus.textContent = "NO PITCH";
+        earNotesOut.textContent = "音程がはっきり拾えなかったよ。単音ベースの録音やWAV/MP3で試してみてね！";
+        btnAutoPlay.disabled = true;
+      }
+    } catch (err) {
+      earStatus.textContent = "DECODE ERR";
+      earNotesOut.textContent = "音声デコードに失敗: " + (err && err.message ? err.message : "非対応形式かも");
+      btnAutoPlay.disabled = true;
+    }
+  };
+
+  btnAutoPlay.onclick = startAutoPlay;
+  btnAutoStop.onclick = stopAutoPlay;
+
   document.getElementById("padThumb").onclick = () => triggerBass("thumb");
   document.getElementById("padPluck").onclick = () => triggerBass("pluck");
   document.getElementById("padMute").onclick = () => triggerBass("mute");
@@ -605,10 +804,8 @@
       selectedSampleIdx = -1;
       return;
     }
-
     const kb = (file.size / 1024).toFixed(1);
     sf2Status.textContent = `${file.name} (${kb} KB)`;
-
     try {
       const buf = await file.arrayBuffer();
       const parsed = parseSF2(buf);
@@ -617,7 +814,6 @@
 
       sampleSelect.innerHTML = `<option value="">-- 内蔵シンセ（SF2サンプルを使わない） --</option>`;
       let bassIdx = -1;
-
       sf2Samples.forEach((s, idx) => {
         const opt = document.createElement("option");
         opt.value = String(idx);
@@ -625,7 +821,6 @@
         sampleSelect.appendChild(opt);
         if (bassIdx === -1 && /bass|slap|pick|finger/i.test(s.name)) bassIdx = idx;
       });
-
       sampleSelect.disabled = sf2Samples.length === 0;
       if (bassIdx !== -1) {
         sampleSelect.value = String(bassIdx);
