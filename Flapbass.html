@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Bass Tone & SF2 Player Lab</title>
+  <title>5-String Bass Tuning & SF2 Lab</title>
   <style>
     body {
       margin: 0;
@@ -16,7 +16,7 @@
     }
     .panel {
       width: 100%;
-      max-width: 580px;
+      max-width: 620px;
       background: #1c2130;
       border: 1px solid #343d57;
       border-radius: 12px;
@@ -41,27 +41,83 @@
       color: #9fb0d4;
       margin-bottom: 8px;
     }
-    .notes {
-      display: flex;
+    .strings-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
       gap: 6px;
-      flex-wrap: wrap;
     }
-    .note-btn {
-      flex: 1;
-      min-width: 46px;
+    .string-box {
+      background: #1d2436;
+      border: 1px solid #364161;
+      border-radius: 8px;
       padding: 8px 4px;
-      border: 1px solid #434f70;
-      border-radius: 6px;
-      background: #252d42;
-      color: #e8eefc;
+      text-align: center;
+    }
+    .string-box.active {
+      border-color: #63e6be;
+      box-shadow: 0 0 0 1px #63e6be inset;
+    }
+    .string-label {
+      font-size: 11px;
+      color: #9fb0d4;
+      margin-bottom: 4px;
+    }
+    .string-note {
+      font-size: 14px;
+      font-weight: bold;
+      color: #ffd43b;
+      margin-bottom: 6px;
+    }
+    .tune-step {
+      display: flex;
+      justify-content: center;
+      gap: 4px;
+      margin-bottom: 6px;
+    }
+    .tune-btn {
+      width: 26px;
+      height: 26px;
+      border: 1px solid #49567d;
+      border-radius: 5px;
+      background: #29324a;
+      color: #fff;
       font-weight: bold;
       cursor: pointer;
       touch-action: manipulation;
     }
-    .note-btn.active {
+    .pluck-str-btn {
+      width: 100%;
+      padding: 6px 2px;
+      border: none;
+      border-radius: 5px;
       background: #63e6be;
       color: #10141d;
-      border-color: #63e6be;
+      font-size: 11px;
+      font-weight: bold;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .frets {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
+      margin-top: 8px;
+    }
+    .fret-btn {
+      padding: 8px 2px;
+      border: 1px solid #434f70;
+      border-radius: 6px;
+      background: #252d42;
+      color: #e8eefc;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .fret-btn.active {
+      background: #ffd43b;
+      color: #10141d;
+      border-color: #ffd43b;
     }
     .pads {
       display: grid;
@@ -69,7 +125,7 @@
       gap: 8px;
     }
     .pad {
-      padding: 14px 6px;
+      padding: 13px 6px;
       border: none;
       border-radius: 8px;
       font-size: 13px;
@@ -89,7 +145,7 @@
     }
     .slider-row {
       display: grid;
-      grid-template-columns: 110px 1fr 56px;
+      grid-template-columns: 115px 1fr 64px;
       align-items: center;
       gap: 8px;
       font-size: 12px;
@@ -128,11 +184,12 @@
 </head>
 <body>
 <div class="panel">
-  <h1>BASS TONE &amp; SF2 PLAYER LAB</h1>
+  <h1>5-STRING BASS TUNING &amp; SF2 LAB</h1>
 
   <div class="section">
-    <div class="section-title">ROOT PITCH</div>
-    <div class="notes" id="notes"></div>
+    <div class="section-title">STRING TUNING (5S → 1S) &amp; FRET</div>
+    <div class="strings-grid" id="stringsGrid"></div>
+    <div class="frets" id="fretsBar"></div>
   </div>
 
   <div class="section">
@@ -145,8 +202,13 @@
   </div>
 
   <div class="section">
-    <div class="section-title">TONE &amp; FILTER</div>
+    <div class="section-title">TONE &amp; FINE TUNING</div>
     <div class="sliders">
+      <label class="slider-row">
+        <span>FINE (cents)</span>
+        <input type="range" id="fineCents" min="-100" max="100" step="1" value="0">
+        <span id="fineVal">0</span>
+      </label>
       <label class="slider-row">
         <span>CUTOFF (Hz)</span>
         <input type="range" id="cutoff" min="180" max="4200" step="10" value="1600">
@@ -171,37 +233,36 @@
       <input type="file" id="sf2Input" accept=".sf2">
       <span class="badge" id="sf2Status">SYNTH MODE</span>
     </div>
-    <label class="info" for="sampleSelect">SF2 SAMPLE (PRESET / WAVE):</label>
+    <label class="info" for="sampleSelect">SF2 SAMPLE:</label>
     <select id="sampleSelect" disabled>
       <option value="">-- .sf2 を選ぶとサンプル一覧が出るよ --</option>
     </select>
     <div class="info" id="sf2Info" style="margin-top:8px;">
-      .sf2 を読み込むと内蔵サンプル（shdr / smpl）を解析して、選んだ音階に合わせてそのまま鳴らせるよ！
+      各弦の - / + でチューニングを変えると、選択中の弦とフレット（0F〜6F）で音程がリアルタイムに変わるよ！
     </div>
   </div>
 </div>
 
 <script>
 (() => {
-  const PITCHES = [
-    { name: "E1", midi: 28 },
-    { name: "G1", midi: 31 },
-    { name: "A1", midi: 33 },
-    { name: "B1", midi: 35 },
-    { name: "C2", midi: 36 },
-    { name: "D2", midi: 38 },
-    { name: "E2", midi: 40 }
-  ];
+  const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+  // 5弦ベース標準チューニング (B0=23, E1=28, A1=33, D2=38, G2=43)
+  const stringMidis = [23, 28, 33, 38, 43];
+  let activeString = 1; // E1
+  let currentFret = 0;
 
-  let currentMidi = 40;
   let audioCtx = null;
-  let sf2Samples = []; // { name, start, end, sampleRate, originalPitch, pcm }
+  let sf2Samples = [];
   let selectedSampleIdx = -1;
+  let parsedMeta = null;
 
-  const notesEl = document.getElementById("notes");
+  const stringsGrid = document.getElementById("stringsGrid");
+  const fretsBar = document.getElementById("fretsBar");
+  const fineEl = document.getElementById("fineCents");
   const cutoffEl = document.getElementById("cutoff");
   const resoEl = document.getElementById("reso");
   const decayEl = document.getElementById("decay");
+  const fineVal = document.getElementById("fineVal");
   const cutoffVal = document.getElementById("cutoffVal");
   const resoVal = document.getElementById("resoVal");
   const decayVal = document.getElementById("decayVal");
@@ -211,6 +272,7 @@
   const sf2Info = document.getElementById("sf2Info");
 
   [
+    [fineEl, fineVal],
     [cutoffEl, cutoffVal],
     [resoEl, resoVal],
     [decayEl, decayVal]
@@ -219,6 +281,103 @@
       out.textContent = inp.value;
     };
   });
+
+  function midiToName(midi) {
+    const m = Math.max(0, Math.min(127, Math.round(midi)));
+    const name = NOTE_NAMES[m % 12];
+    const oct = Math.floor(m / 12) - 1;
+    return name + oct;
+  }
+
+  function getCurrentMidi(mode = "thumb") {
+    const base = stringMidis[activeString] + currentFret;
+    if (mode === "pluck") return base + 12;
+    return base;
+  }
+
+  function renderStrings() {
+    stringsGrid.innerHTML = "";
+    stringMidis.forEach((midi, idx) => {
+      const box = document.createElement("div");
+      box.className = "string-box" + (idx === activeString ? " active" : "");
+
+      const lbl = document.createElement("div");
+      lbl.className = "string-label";
+      lbl.textContent = (5 - idx) + "弦";
+
+      const note = document.createElement("div");
+      note.className = "string-note";
+      note.textContent = midiToName(midi);
+
+      const stepRow = document.createElement("div");
+      stepRow.className = "tune-step";
+
+      const minusBtn = document.createElement("button");
+      minusBtn.type = "button";
+      minusBtn.className = "tune-btn";
+      minusBtn.textContent = "-";
+      minusBtn.onclick = (ev) => {
+        ev.stopPropagation();
+        stringMidis[idx] = Math.max(16, stringMidis[idx] - 1);
+        activeString = idx;
+        renderStrings();
+        triggerBass("thumb");
+      };
+
+      const plusBtn = document.createElement("button");
+      plusBtn.type = "button";
+      plusBtn.className = "tune-btn";
+      plusBtn.textContent = "+";
+      plusBtn.onclick = (ev) => {
+        ev.stopPropagation();
+        stringMidis[idx] = Math.min(60, stringMidis[idx] + 1);
+        activeString = idx;
+        renderStrings();
+        triggerBass("thumb");
+      };
+
+      stepRow.appendChild(minusBtn);
+      stepRow.appendChild(plusBtn);
+
+      const pluckBtn = document.createElement("button");
+      pluckBtn.type = "button";
+      pluckBtn.className = "pluck-str-btn";
+      pluckBtn.textContent = "鳴らす";
+      pluckBtn.onclick = (ev) => {
+        ev.stopPropagation();
+        activeString = idx;
+        renderStrings();
+        triggerBass("thumb");
+      };
+
+      box.onclick = () => {
+        activeString = idx;
+        renderStrings();
+        triggerBass("thumb");
+      };
+
+      box.appendChild(lbl);
+      box.appendChild(note);
+      box.appendChild(stepRow);
+      box.appendChild(pluckBtn);
+      stringsGrid.appendChild(box);
+    });
+  }
+
+  for (let f = 0; f <= 6; f++) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "fret-btn" + (f === currentFret ? " active" : "");
+    btn.textContent = f === 0 ? "0F (開放)" : f + "F";
+    btn.onclick = () => {
+      currentFret = f;
+      document.querySelectorAll(".fret-btn").forEach((b, i) => {
+        b.classList.toggle("active", i === f);
+      });
+      triggerBass("thumb");
+    };
+    fretsBar.appendChild(btn);
+  }
 
   function ensureAudio() {
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -247,18 +406,13 @@
     return out.trim();
   }
 
-  // RIFF / sfbk から sdta (smpl) と pdta (shdr) を抽出
   function parseSF2(arrayBuffer) {
     const dv = new DataView(arrayBuffer);
-    if (dv.byteLength < 12) throw new Error("ファイルが小さすぎます");
-    if (readFourCC(dv, 0) !== "RIFF" || readFourCC(dv, 8) !== "sfbk") {
-      throw new Error("有効なSF2 (RIFF sfbk) ではありません");
+    if (dv.byteLength < 12 || readFourCC(dv, 0) !== "RIFF" || readFourCC(dv, 8) !== "sfbk") {
+      throw new Error("有効なSF2ファイルではありません");
     }
 
-    let smplOffset = -1;
-    let smplSize = 0;
-    let shdrOffset = -1;
-    let shdrSize = 0;
+    let smplOffset = -1, smplSize = 0, shdrOffset = -1, shdrSize = 0;
 
     function scanChunks(start, end) {
       let pos = start;
@@ -269,9 +423,7 @@
         const dataEnd = Math.min(end, dataStart + size);
 
         if (id === "LIST" || id === "RIFF") {
-          if (dataStart + 4 <= dataEnd) {
-            scanChunks(dataStart + 4, dataEnd);
-          }
+          if (dataStart + 4 <= dataEnd) scanChunks(dataStart + 4, dataEnd);
         } else if (id === "smpl") {
           smplOffset = dataStart;
           smplSize = dataEnd - dataStart;
@@ -279,17 +431,15 @@
           shdrOffset = dataStart;
           shdrSize = dataEnd - dataStart;
         }
-
         pos = dataStart + size + (size % 2);
       }
     }
 
     scanChunks(12, dv.byteLength);
     if (smplOffset < 0 || shdrOffset < 0) {
-      throw new Error("smpl または shdr チャンクが見つかりませんでした");
+      throw new Error("smpl または shdr チャンクが見つかりません");
     }
 
-    // shdr は 1レコード 46 bytes
     const recSize = 46;
     const count = Math.floor(shdrSize / recSize);
     const totalSamples = Math.floor(smplSize / 2);
@@ -306,20 +456,12 @@
 
       if (!name || name === "EOS") continue;
       if (end > start && end <= totalSamples) {
-        list.push({
-          name,
-          start,
-          end,
-          sampleRate,
-          originalPitch
-        });
+        list.push({ name, start, end, sampleRate, originalPitch });
       }
     }
 
     return { list, smplOffset, totalSamples };
   }
-
-  let parsedMeta = null;
 
   function buildAudioBufferFromSample(ctx, sample) {
     if (!parsedMeta) return null;
@@ -332,8 +474,7 @@
     for (let i = 0; i < len; i++) {
       const idx = baseByte + i * 2;
       if (idx + 1 >= dv.byteLength) break;
-      const s16 = dv.getInt16(idx, true);
-      ch[i] = s16 / 32768;
+      ch[i] = dv.getInt16(idx, true) / 32768;
     }
     return audioBuf;
   }
@@ -348,13 +489,15 @@
     const dec = parseFloat(decayEl.value) || 0.28;
     const baseCut = parseFloat(cutoffEl.value) || 1600;
     const qVal = parseFloat(resoEl.value) || 3.5;
+    const fine = parseFloat(fineEl.value) || 0;
 
-    const targetMidi = mode === "pluck" ? midi + 12 : midi;
-    const ratio = Math.pow(2, (targetMidi - sample.originalPitch) / 12);
+    // 選択した弦＋フレットのMIDI音程とセント微調整を反映
+    const semitoneDiff = (midi - sample.originalPitch) + (fine / 100);
+    const ratio = Math.pow(2, semitoneDiff / 12);
 
     const src = ctx.createBufferSource();
     src.buffer = buf;
-    src.playbackRate.setValueAtTime(Math.max(0.15, Math.min(4.0, ratio)), now);
+    src.playbackRate.setValueAtTime(Math.max(0.12, Math.min(6.0, ratio)), now);
 
     const filter = ctx.createBiquadFilter();
     filter.type = "lowpass";
@@ -375,30 +518,29 @@
     return true;
   }
 
-  function triggerBass(mode, midi = currentMidi) {
+  function triggerBass(mode) {
     const ctx = ensureAudio();
     if (!ctx) return;
 
-    // SF2サンプルが選ばれていて、ミュートパッドじゃなければSF2優先で鳴らす
+    const midi = getCurrentMidi(mode);
+    const fine = parseFloat(fineEl.value) || 0;
+    const dec = parseFloat(decayEl.value) || 0.28;
+    const baseCut = parseFloat(cutoffEl.value) || 1600;
+    const qVal = parseFloat(resoEl.value) || 3.5;
+
     if (mode !== "mute" && playSF2Sample(ctx, mode, midi)) {
       return;
     }
 
     const now = ctx.currentTime;
-    const dec = parseFloat(decayEl.value) || 0.28;
-    const baseCut = parseFloat(cutoffEl.value) || 1600;
-    const qVal = parseFloat(resoEl.value) || 3.5;
-
     if (mode === "mute") {
       const len = Math.floor(ctx.sampleRate * 0.045);
       const buf = ctx.createBuffer(1, len, ctx.sampleRate);
       const ch = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) {
-        ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
-      }
+      for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
+
       const src = ctx.createBufferSource();
       src.buffer = buf;
-
       const filter = ctx.createBiquadFilter();
       filter.type = "bandpass";
       filter.frequency.value = Math.min(4000, baseCut);
@@ -415,9 +557,7 @@
       return;
     }
 
-    const semi = mode === "pluck" ? midi + 12 : midi;
-    const freq = 440 * Math.pow(2, (semi - 69) / 12);
-
+    const freq = 440 * Math.pow(2, (midi + fine / 100 - 69) / 12);
     const osc = ctx.createOscillator();
     osc.type = mode === "pluck" ? "sawtooth" : "triangle";
     osc.frequency.setValueAtTime(freq * (mode === "pluck" ? 1.08 : 1.02), now);
@@ -425,8 +565,7 @@
 
     const filter = ctx.createBiquadFilter();
     filter.type = "lowpass";
-    const startCut = mode === "pluck" ? Math.min(6000, baseCut * 1.6) : baseCut;
-    filter.frequency.setValueAtTime(startCut, now);
+    filter.frequency.setValueAtTime(mode === "pluck" ? Math.min(6000, baseCut * 1.6) : baseCut, now);
     filter.frequency.linearRampToValueAtTime(220, now + dec);
     filter.Q.value = qVal;
 
@@ -442,20 +581,6 @@
     osc.stop(now + dec + 0.02);
   }
 
-  PITCHES.forEach((p) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "note-btn" + (p.midi === currentMidi ? " active" : "");
-    btn.textContent = p.name;
-    btn.onclick = () => {
-      currentMidi = p.midi;
-      document.querySelectorAll(".note-btn").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      triggerBass("thumb", currentMidi);
-    };
-    notesEl.appendChild(btn);
-  });
-
   document.getElementById("padThumb").onclick = () => triggerBass("thumb");
   document.getElementById("padPluck").onclick = () => triggerBass("pluck");
   document.getElementById("padMute").onclick = () => triggerBass("mute");
@@ -465,7 +590,7 @@
     if (!isNaN(selectedSampleIdx) && sf2Samples[selectedSampleIdx]) {
       const s = sf2Samples[selectedSampleIdx];
       sf2Info.textContent = `選択中: ${s.name} (Root MIDI: ${s.originalPitch} / ${s.sampleRate} Hz)`;
-      triggerBass("thumb", currentMidi);
+      triggerBass("thumb");
     } else {
       selectedSampleIdx = -1;
       sf2Info.textContent = "内蔵シンセモードで鳴らしているよ。";
@@ -487,11 +612,7 @@
     try {
       const buf = await file.arrayBuffer();
       const parsed = parseSF2(buf);
-      parsedMeta = {
-        buffer: buf,
-        smplOffset: parsed.smplOffset,
-        totalSamples: parsed.totalSamples
-      };
+      parsedMeta = { buffer: buf, smplOffset: parsed.smplOffset, totalSamples: parsed.totalSamples };
       sf2Samples = parsed.list;
 
       sampleSelect.innerHTML = `<option value="">-- 内蔵シンセ（SF2サンプルを使わない） --</option>`;
@@ -502,23 +623,18 @@
         opt.value = String(idx);
         opt.textContent = `${idx + 1}: ${s.name} (MIDI ${s.originalPitch})`;
         sampleSelect.appendChild(opt);
-        if (bassIdx === -1 && /bass|slap|pick|finger/i.test(s.name)) {
-          bassIdx = idx;
-        }
+        if (bassIdx === -1 && /bass|slap|pick|finger/i.test(s.name)) bassIdx = idx;
       });
 
       sampleSelect.disabled = sf2Samples.length === 0;
       if (bassIdx !== -1) {
         sampleSelect.value = String(bassIdx);
         selectedSampleIdx = bassIdx;
-        const s = sf2Samples[bassIdx];
-        sf2Info.textContent = `ベース系サンプルを自動選択: ${s.name} (${sf2Samples.length} サンプル検出)`;
+        sf2Info.textContent = `ベース系サンプルを自動選択: ${sf2Samples[bassIdx].name}`;
       } else if (sf2Samples.length > 0) {
         sampleSelect.value = "0";
         selectedSampleIdx = 0;
-        sf2Info.textContent = `${sf2Samples.length} 個のサンプルを検出したよ。プルダウンから好きな音を選んでね！`;
-      } else {
-        sf2Info.textContent = "サンプルが見つからなかったため、内蔵シンセで鳴らすよ。";
+        sf2Info.textContent = `${sf2Samples.length} 個のサンプルを検出したよ。`;
       }
     } catch (err) {
       sf2Info.textContent = "SF2解析エラー: " + (err && err.message ? err.message : "読み込み失敗");
@@ -534,6 +650,8 @@
     else if (k === "2" || k === "s") triggerBass("pluck");
     else if (k === "3" || k === "d") triggerBass("mute");
   });
+
+  renderStrings();
 })();
 </script>
 </body>
