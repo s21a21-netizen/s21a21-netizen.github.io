@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Bass Tone & GM Lab</title>
+  <title>Bass Tone & SF2 Player Lab</title>
   <style>
     body {
       margin: 0;
@@ -100,6 +100,17 @@
       align-items: center;
       flex-wrap: wrap;
       font-size: 12px;
+      margin-bottom: 8px;
+    }
+    select {
+      width: 100%;
+      padding: 8px;
+      border-radius: 6px;
+      background: #232b40;
+      color: #f2f5fc;
+      border: 1px solid #445073;
+      font-size: 12px;
+      margin-top: 6px;
     }
     .badge {
       padding: 4px 8px;
@@ -117,7 +128,7 @@
 </head>
 <body>
 <div class="panel">
-  <h1>BASS TONE & GM LAB</h1>
+  <h1>BASS TONE &amp; SF2 PLAYER LAB</h1>
 
   <div class="section">
     <div class="section-title">ROOT PITCH</div>
@@ -134,7 +145,7 @@
   </div>
 
   <div class="section">
-    <div class="section-title">TONE & FILTER</div>
+    <div class="section-title">TONE &amp; FILTER</div>
     <div class="sliders">
       <label class="slider-row">
         <span>CUTOFF (Hz)</span>
@@ -155,13 +166,17 @@
   </div>
 
   <div class="section">
-    <div class="section-title">SOUNDFONT (.SF2) SLOT</div>
+    <div class="section-title">SOUNDFONT (.SF2) SAMPLE PLAYBACK</div>
     <div class="sf2-row">
       <input type="file" id="sf2Input" accept=".sf2">
       <span class="badge" id="sf2Status">SYNTH MODE</span>
     </div>
-    <div class="info" style="margin-top:8px;">
-      まずは内蔵ベースシンセで音作りをテストできるよ。.sf2 ファイル（GM音源など）を選んだら、ファイル名とサイズを認識して表示するようにしてあるよ。
+    <label class="info" for="sampleSelect">SF2 SAMPLE (PRESET / WAVE):</label>
+    <select id="sampleSelect" disabled>
+      <option value="">-- .sf2 を選ぶとサンプル一覧が出るよ --</option>
+    </select>
+    <div class="info" id="sf2Info" style="margin-top:8px;">
+      .sf2 を読み込むと内蔵サンプル（shdr / smpl）を解析して、選んだ音階に合わせてそのまま鳴らせるよ！
     </div>
   </div>
 </div>
@@ -180,6 +195,8 @@
 
   let currentMidi = 40;
   let audioCtx = null;
+  let sf2Samples = []; // { name, start, end, sampleRate, originalPitch, pcm }
+  let selectedSampleIdx = -1;
 
   const notesEl = document.getElementById("notes");
   const cutoffEl = document.getElementById("cutoff");
@@ -190,6 +207,8 @@
   const decayVal = document.getElementById("decayVal");
   const sf2Input = document.getElementById("sf2Input");
   const sf2Status = document.getElementById("sf2Status");
+  const sampleSelect = document.getElementById("sampleSelect");
+  const sf2Info = document.getElementById("sf2Info");
 
   [
     [cutoffEl, cutoffVal],
@@ -209,9 +228,162 @@
     return audioCtx;
   }
 
+  function readFourCC(dv, offset) {
+    return String.fromCharCode(
+      dv.getUint8(offset),
+      dv.getUint8(offset + 1),
+      dv.getUint8(offset + 2),
+      dv.getUint8(offset + 3)
+    );
+  }
+
+  function readAscii(dv, offset, len) {
+    let out = "";
+    for (let i = 0; i < len; i++) {
+      const c = dv.getUint8(offset + i);
+      if (c === 0) break;
+      if (c >= 32 && c < 127) out += String.fromCharCode(c);
+    }
+    return out.trim();
+  }
+
+  // RIFF / sfbk から sdta (smpl) と pdta (shdr) を抽出
+  function parseSF2(arrayBuffer) {
+    const dv = new DataView(arrayBuffer);
+    if (dv.byteLength < 12) throw new Error("ファイルが小さすぎます");
+    if (readFourCC(dv, 0) !== "RIFF" || readFourCC(dv, 8) !== "sfbk") {
+      throw new Error("有効なSF2 (RIFF sfbk) ではありません");
+    }
+
+    let smplOffset = -1;
+    let smplSize = 0;
+    let shdrOffset = -1;
+    let shdrSize = 0;
+
+    function scanChunks(start, end) {
+      let pos = start;
+      while (pos + 8 <= end) {
+        const id = readFourCC(dv, pos);
+        const size = dv.getUint32(pos + 4, true);
+        const dataStart = pos + 8;
+        const dataEnd = Math.min(end, dataStart + size);
+
+        if (id === "LIST" || id === "RIFF") {
+          if (dataStart + 4 <= dataEnd) {
+            scanChunks(dataStart + 4, dataEnd);
+          }
+        } else if (id === "smpl") {
+          smplOffset = dataStart;
+          smplSize = dataEnd - dataStart;
+        } else if (id === "shdr") {
+          shdrOffset = dataStart;
+          shdrSize = dataEnd - dataStart;
+        }
+
+        pos = dataStart + size + (size % 2);
+      }
+    }
+
+    scanChunks(12, dv.byteLength);
+    if (smplOffset < 0 || shdrOffset < 0) {
+      throw new Error("smpl または shdr チャンクが見つかりませんでした");
+    }
+
+    // shdr は 1レコード 46 bytes
+    const recSize = 46;
+    const count = Math.floor(shdrSize / recSize);
+    const totalSamples = Math.floor(smplSize / 2);
+    const list = [];
+
+    for (let i = 0; i < count; i++) {
+      const base = shdrOffset + i * recSize;
+      const name = readAscii(dv, base, 20);
+      const start = dv.getUint32(base + 20, true);
+      const end = dv.getUint32(base + 24, true);
+      const sampleRate = dv.getUint32(base + 40, true) || 22050;
+      let originalPitch = dv.getUint8(base + 44);
+      if (originalPitch > 127) originalPitch = 60;
+
+      if (!name || name === "EOS") continue;
+      if (end > start && end <= totalSamples) {
+        list.push({
+          name,
+          start,
+          end,
+          sampleRate,
+          originalPitch
+        });
+      }
+    }
+
+    return { list, smplOffset, totalSamples };
+  }
+
+  let parsedMeta = null;
+
+  function buildAudioBufferFromSample(ctx, sample) {
+    if (!parsedMeta) return null;
+    const len = Math.max(1, Math.min(sample.end - sample.start, parsedMeta.totalSamples - sample.start));
+    const dv = new DataView(parsedMeta.buffer);
+    const audioBuf = ctx.createBuffer(1, len, sample.sampleRate);
+    const ch = audioBuf.getChannelData(0);
+    const baseByte = parsedMeta.smplOffset + sample.start * 2;
+
+    for (let i = 0; i < len; i++) {
+      const idx = baseByte + i * 2;
+      if (idx + 1 >= dv.byteLength) break;
+      const s16 = dv.getInt16(idx, true);
+      ch[i] = s16 / 32768;
+    }
+    return audioBuf;
+  }
+
+  function playSF2Sample(ctx, mode, midi) {
+    if (!parsedMeta || selectedSampleIdx < 0 || !sf2Samples[selectedSampleIdx]) return false;
+    const sample = sf2Samples[selectedSampleIdx];
+    const buf = buildAudioBufferFromSample(ctx, sample);
+    if (!buf) return false;
+
+    const now = ctx.currentTime;
+    const dec = parseFloat(decayEl.value) || 0.28;
+    const baseCut = parseFloat(cutoffEl.value) || 1600;
+    const qVal = parseFloat(resoEl.value) || 3.5;
+
+    const targetMidi = mode === "pluck" ? midi + 12 : midi;
+    const ratio = Math.pow(2, (targetMidi - sample.originalPitch) / 12);
+
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.setValueAtTime(Math.max(0.15, Math.min(4.0, ratio)), now);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(mode === "mute" ? Math.min(1800, baseCut * 0.7) : baseCut * 1.4, now);
+    filter.frequency.linearRampToValueAtTime(260, now + dec);
+    filter.Q.value = qVal;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(mode === "mute" ? 0.18 : 0.45, now + 0.006);
+    gain.gain.linearRampToValueAtTime(0.0001, now + Math.max(0.05, dec));
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(now);
+    src.stop(now + Math.max(0.06, dec) + 0.03);
+    return true;
+  }
+
   function triggerBass(mode, midi = currentMidi) {
     const ctx = ensureAudio();
     if (!ctx) return;
+
+    // SF2サンプルが選ばれていて、ミュートパッドじゃなければSF2優先で鳴らす
+    if (mode !== "mute" && playSF2Sample(ctx, mode, midi)) {
+      return;
+    }
+
     const now = ctx.currentTime;
     const dec = parseFloat(decayEl.value) || 0.28;
     const baseCut = parseFloat(cutoffEl.value) || 1600;
@@ -288,14 +460,71 @@
   document.getElementById("padPluck").onclick = () => triggerBass("pluck");
   document.getElementById("padMute").onclick = () => triggerBass("mute");
 
-  sf2Input.onchange = () => {
+  sampleSelect.onchange = () => {
+    selectedSampleIdx = parseInt(sampleSelect.value, 10);
+    if (!isNaN(selectedSampleIdx) && sf2Samples[selectedSampleIdx]) {
+      const s = sf2Samples[selectedSampleIdx];
+      sf2Info.textContent = `選択中: ${s.name} (Root MIDI: ${s.originalPitch} / ${s.sampleRate} Hz)`;
+      triggerBass("thumb", currentMidi);
+    } else {
+      selectedSampleIdx = -1;
+      sf2Info.textContent = "内蔵シンセモードで鳴らしているよ。";
+    }
+  };
+
+  sf2Input.onchange = async () => {
     const file = sf2Input.files && sf2Input.files[0];
     if (!file) {
       sf2Status.textContent = "SYNTH MODE";
+      sampleSelect.disabled = true;
+      selectedSampleIdx = -1;
       return;
     }
+
     const kb = (file.size / 1024).toFixed(1);
-    sf2Status.textContent = `SF2: ${file.name} (${kb} KB)`;
+    sf2Status.textContent = `${file.name} (${kb} KB)`;
+
+    try {
+      const buf = await file.arrayBuffer();
+      const parsed = parseSF2(buf);
+      parsedMeta = {
+        buffer: buf,
+        smplOffset: parsed.smplOffset,
+        totalSamples: parsed.totalSamples
+      };
+      sf2Samples = parsed.list;
+
+      sampleSelect.innerHTML = `<option value="">-- 内蔵シンセ（SF2サンプルを使わない） --</option>`;
+      let bassIdx = -1;
+
+      sf2Samples.forEach((s, idx) => {
+        const opt = document.createElement("option");
+        opt.value = String(idx);
+        opt.textContent = `${idx + 1}: ${s.name} (MIDI ${s.originalPitch})`;
+        sampleSelect.appendChild(opt);
+        if (bassIdx === -1 && /bass|slap|pick|finger/i.test(s.name)) {
+          bassIdx = idx;
+        }
+      });
+
+      sampleSelect.disabled = sf2Samples.length === 0;
+      if (bassIdx !== -1) {
+        sampleSelect.value = String(bassIdx);
+        selectedSampleIdx = bassIdx;
+        const s = sf2Samples[bassIdx];
+        sf2Info.textContent = `ベース系サンプルを自動選択: ${s.name} (${sf2Samples.length} サンプル検出)`;
+      } else if (sf2Samples.length > 0) {
+        sampleSelect.value = "0";
+        selectedSampleIdx = 0;
+        sf2Info.textContent = `${sf2Samples.length} 個のサンプルを検出したよ。プルダウンから好きな音を選んでね！`;
+      } else {
+        sf2Info.textContent = "サンプルが見つからなかったため、内蔵シンセで鳴らすよ。";
+      }
+    } catch (err) {
+      sf2Info.textContent = "SF2解析エラー: " + (err && err.message ? err.message : "読み込み失敗");
+      sampleSelect.disabled = true;
+      selectedSampleIdx = -1;
+    }
   };
 
   window.addEventListener("keydown", (e) => {
