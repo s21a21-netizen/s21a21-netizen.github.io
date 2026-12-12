@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>5-String Bass Lab + Ear Copy Auto-Play</title>
+  <title>5-String Bass Lab + Ear Copy Auto-Play (Complete)</title>
   <style>
     body {
       margin: 0;
@@ -230,7 +230,7 @@
       <button type="button" class="action-btn" id="btnAutoStop" disabled>停止</button>
     </div>
     <div class="info" id="earNotesOut" style="margin-top:8px;">
-      ベース音の音声ファイルを選ぶと、ピッチを解析して音階列を作り、自動で弾いてくれるよ！
+      ベース音の音声ファイルを選ぶと、最初から最後までピッチを解析して自動で弾いてくれるよ！
     </div>
   </div>
 
@@ -303,7 +303,7 @@
   let selectedSampleIdx = -1;
   let parsedMeta = null;
 
-  let copiedNotes = []; // { midi, time, dur }
+  let copiedNotes = [];
   let autoPlayTimers = [];
   let isAutoPlaying = false;
 
@@ -449,12 +449,11 @@
     setTimeout(() => box.classList.remove("playing"), 120);
   }
 
-  // 自己相関による簡易ピッチ検出（ベース帯域 35Hz〜500Hz 中心）
   function detectPitchAutocorrelation(samples, sampleRate) {
     let rms = 0;
     for (let i = 0; i < samples.length; i++) rms += samples[i] * samples[i];
     rms = Math.sqrt(rms / samples.length);
-    if (rms < 0.015) return null; // 無音・小音量
+    if (rms < 0.015) return null;
 
     const minFreq = 35;
     const maxFreq = 600;
@@ -482,10 +481,10 @@
   function extractNotesFromAudioBuffer(audioBuffer) {
     const ch0 = audioBuffer.getChannelData(0);
     const sr = audioBuffer.sampleRate;
-    const stepSec = 0.09; // 90ms刻みで耳コピ解析
+    const stepSec = 0.09;
     const winSamples = Math.floor(sr * 0.12);
     const stepSamples = Math.max(1, Math.floor(sr * stepSec));
-    const maxScanSec = Math.min(audioBuffer.duration, 25); // 最大25秒まで解析
+    const maxScanSec = audioBuffer.duration;
     const maxSample = Math.floor(sr * maxScanSec);
 
     const rawEvents = [];
@@ -494,14 +493,12 @@
       const freq = detectPitchAutocorrelation(slice, sr);
       if (freq) {
         let midi = freqToMidi(freq);
-        // ベース帯域に寄せる（高すぎる倍音誤認を抑える）
         while (midi > 60) midi -= 12;
         while (midi < 21) midi += 12;
         rawEvents.push({ time: pos / sr, midi });
       }
     }
 
-    // 連続する同じ音程をまとめてノート化
     const notes = [];
     for (const ev of rawEvents) {
       const prev = notes[notes.length - 1];
@@ -511,7 +508,7 @@
         notes.push({ midi: ev.midi, time: ev.time, dur: Math.max(0.16, stepSec * 1.4) });
       }
     }
-    return notes.slice(0, 80);
+    return notes;
   }
 
   function readFourCC(dv, offset) {
@@ -637,7 +634,6 @@
     const baseCut = parseFloat(cutoffEl.value) || 1600;
     const qVal = parseFloat(resoEl.value) || 3.5;
 
-    // 近い弦を選んで光らせる
     let nearestIdx = activeString;
     let bestDiff = 999;
     stringMidis.forEach((sm, idx) => {
@@ -729,7 +725,7 @@
         if (!isAutoPlaying) return;
         const mode = i % 4 === 2 ? "pluck" : "thumb";
         triggerBass(mode, n.midi, Math.min(0.6, Math.max(0.12, n.dur)));
-        earStatus.textContent = `PLAYING: ${midiToName(n.midi)}`;
+        earStatus.textContent = `PLAYING ${i + 1}/${copiedNotes.length}: ${midiToName(n.midi)}`;
       }, delayMs);
       autoPlayTimers.push(t);
     });
@@ -752,7 +748,7 @@
     }
 
     earStatus.textContent = "ANALYZING...";
-    earNotesOut.textContent = `${file.name} を耳コピ解析中...`;
+    earNotesOut.textContent = `${file.name} を最初から最後まで耳コピ解析中...`;
 
     try {
       const ctx = ensureAudio();
@@ -763,7 +759,7 @@
       if (copiedNotes.length > 0) {
         const preview = copiedNotes.slice(0, 14).map((n) => midiToName(n.midi)).join(" → ");
         earStatus.textContent = `READY (${copiedNotes.length} NOTES)`;
-        earNotesOut.textContent = `抽出フレーズ: ${preview}${copiedNotes.length > 14 ? " ..." : ""}`;
+        earNotesOut.textContent = `全 ${copiedNotes.length} ノート抽出: ${preview}${copiedNotes.length > 14 ? " ..." : ""}`;
         btnAutoPlay.disabled = false;
       } else {
         earStatus.textContent = "NO PITCH";
