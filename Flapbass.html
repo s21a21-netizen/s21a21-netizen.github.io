@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Slap Bass Groove Game (Haptic Edition)</title>
+  <title>Slap Bass Groove Game</title>
   <style>
     body {
       margin: 0;
       background: #14161f;
       color: #f4f6fb;
-      font-family: 'Segoe UI', 'Hiragino Sans', sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', sans-serif;
       display: flex;
       justify-content: center;
       align-items: center;
@@ -85,10 +85,12 @@
       position: absolute;
       top: 12px;
       right: 14px;
-      font-size: 16px;
+      font-size: 15px;
       font-weight: bold;
       color: #ffd166;
-      min-height: 24px;
+      max-width: 85%;
+      text-align: right;
+      word-break: break-word;
     }
 
     .note-picker {
@@ -99,7 +101,7 @@
     }
     .pitch-btn {
       flex: 1;
-      min-width: 52px;
+      min-width: 48px;
       padding: 7px 4px;
       background: #272d40;
       color: #dce3f5;
@@ -108,6 +110,7 @@
       font-size: 12px;
       font-weight: bold;
       cursor: pointer;
+      touch-action: manipulation;
     }
     .pitch-btn.active {
       background: #4ef2b8;
@@ -151,6 +154,7 @@
       border-radius: 6px;
       font-weight: bold;
       cursor: pointer;
+      touch-action: manipulation;
     }
     .hint {
       font-size: 11px;
@@ -178,22 +182,40 @@
   </div>
 
   <div class="action-row">
-    <button class="slap-btn btn-thumb" id="btnThumb">THUMB [A / 1]</button>
-    <button class="slap-btn btn-pluck" id="btnPluck">PLUCK [S / 2]</button>
-    <button class="slap-btn btn-ghost" id="btnGhost">GHOST [D / 3]</button>
+    <button type="button" class="slap-btn btn-thumb" id="btnThumb">THUMB [A / 1]</button>
+    <button type="button" class="slap-btn btn-pluck" id="btnPluck">PLUCK [S / 2]</button>
+    <button type="button" class="slap-btn btn-ghost" id="btnGhost">GHOST [D / 3]</button>
   </div>
 
   <div class="bottom-row">
-    <button class="ctrl-btn" id="btnStart">START GROOVE</button>
-    <button class="ctrl-btn" id="btnStop">STOP</button>
+    <button type="button" class="ctrl-btn" id="btnStart">START GROOVE</button>
+    <button type="button" class="ctrl-btn" id="btnStop">STOP</button>
   </div>
 
   <div class="hint">
-    音階ボタンでルート音を選んで、<b>THUMB</b>（低音サム）と <b>PLUCK</b>（高音プル）、<b>GHOST</b>（ミュート）を叩いてみよう！キーボードの <b>A / S / D</b> や <b>1 / 2 / 3</b> でも鳴らせるよ。
+    音階ボタンでルート音を選んで、<b>THUMB</b>（低音サム）と <b>PLUCK</b>（高音プル）、<b>GHOST</b>（ミュート）を叩いてみよう！
   </div>
 </div>
 
 <script>
+(function () {
+  const judgmentEl = document.getElementById("judgment");
+  const scoreEl = document.getElementById("score");
+  const comboEl = document.getElementById("combo");
+  const laneArea = document.getElementById("laneArea");
+  const notePicker = document.getElementById("notePicker");
+
+  function showMsg(msg, color = "#ffd166") {
+    if (judgmentEl) {
+      judgmentEl.textContent = msg;
+      judgmentEl.style.color = color;
+    }
+  }
+
+  window.addEventListener("error", (e) => {
+    showMsg("ERR: " + (e.message || "script error"), "#ff5c8a");
+  });
+
   const NOTES = [
     { label: "E1", midi: 28 },
     { label: "G1", midi: 31 },
@@ -204,7 +226,7 @@
     { label: "E2", midi: 40 }
   ];
 
-  let selectedMidi = 40; // E2
+  let selectedMidi = 40;
   let audioCtx = null;
   let score = 0;
   let combo = 0;
@@ -213,38 +235,203 @@
   let rafId = null;
   const activeNotes = [];
 
-  const notePicker = document.getElementById("notePicker");
-  const laneArea = document.getElementById("laneArea");
-  const scoreEl = document.getElementById("score");
-  const comboEl = document.getElementById("combo");
-  const judgmentEl = document.getElementById("judgment");
-
-  NOTES.forEach((n) => {
-    const btn = document.createElement("button");
-    btn.className = "pitch-btn" + (n.midi === selectedMidi ? " active" : "");
-    btn.textContent = n.label;
-    btn.addEventListener("click", () => {
-      selectedMidi = n.midi;
-      document.querySelectorAll(".pitch-btn").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      playSlap("thumb", selectedMidi);
-      slapFeedback("ghost");
-    });
-    notePicker.appendChild(btn);
-  });
-
   function ensureAudio() {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
     if (!audioCtx) {
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      audioCtx = new Ctx();
     }
     if (audioCtx.state === "suspended") {
-      audioCtx.resume();
+      audioCtx.resume().catch(() => {});
     }
+    return audioCtx;
   }
 
   function midiToFreq(midi) {
     return 440 * Math.pow(2, (midi - 69) / 12);
   }
 
-  function triggerHaptic(pattern = [25]) {
+  function triggerHaptic(pattern) {
     const list = Array.isArray(pattern) ? pattern : [pattern];
+    try {
+      if (navigator && typeof navigator.vibrate === "function") {
+        navigator.vibrate(list);
+      }
+    } catch (_) {}
+    try {
+      const vib = navigator && (navigator.webkitVibrate || navigator.mozVibrate || navigator.msVibrate);
+      if (typeof vib === "function") {
+        vib.call(navigator, list);
+      }
+    } catch (_) {}
+  }
+
+  function slapFeedback(type) {
+    if (type === "thumb") triggerHaptic([45]);
+    else if (type === "pluck") triggerHaptic([15, 10, 20]);
+    else triggerHaptic([12]);
+
+    if (!laneArea) return;
+    laneArea.style.boxShadow =
+      type === "pluck"
+        ? "inset 0 0 24px rgba(255, 209, 102, 0.5)"
+        : "inset 0 0 24px rgba(78, 242, 184, 0.4)";
+    clearTimeout(window.__slapFlashTimer);
+    window.__slapFlashTimer = setTimeout(() => {
+      laneArea.style.boxShadow = "";
+    }, 80);
+  }
+
+  function playSlap(type, midi = selectedMidi) {
+    try {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+
+      if (type === "ghost") {
+        const bufLen = Math.max(64, Math.floor(ctx.sampleRate * 0.045));
+        const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < bufLen; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufLen * 0.25));
+        }
+        const noise = ctx.createBufferSource();
+        noise.buffer = buf;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = "bandpass";
+        filter.frequency.setValueAtTime(1400, now);
+        filter.Q.setValueAtTime(3.0, now);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        noise.start(now);
+        return;
+      }
+
+      const pitchShift = type === "pluck" ? 12 : 0;
+      const baseFreq = midiToFreq(midi + pitchShift);
+
+      const osc = ctx.createOscillator();
+      osc.type = type === "pluck" ? "sawtooth" : "triangle";
+      osc.frequency.setValueAtTime(baseFreq * 1.15, now);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq, now + 0.025);
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(type === "pluck" ? 3600 : 1800, now);
+      filter.frequency.exponentialRampToValueAtTime(type === "pluck" ? 700 : 320, now + 0.22);
+      filter.Q.setValueAtTime(type === "pluck" ? 5.0 : 2.5, now);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(type === "pluck" ? 0.3 : 0.38, now + 0.005);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + 0.3);
+    } catch (e) {
+      showMsg("AUD ERR: " + e.message, "#ff5c8a");
+    }
+  }
+
+  function updateHud() {
+    if (scoreEl) scoreEl.textContent = score;
+    if (comboEl) comboEl.textContent = combo;
+  }
+
+  function judgeHit(type) {
+    playSlap(type, selectedMidi);
+    slapFeedback(type);
+    if (!isRunning) {
+      showMsg(type.toUpperCase() + " (" + NOTES.find(n => n.midi === selectedMidi).label + ")", "#4ef2b8");
+      return;
+    }
+
+    const hitY = laneArea.clientHeight - 34;
+    let bestIdx = -1;
+    let bestDist = 44;
+
+    for (let i = 0; i < activeNotes.length; i++) {
+      const n = activeNotes[i];
+      if (n.type !== type) continue;
+      const dist = Math.abs(n.y - hitY);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIdx = i;
+      }
+    }
+
+    if (bestIdx !== -1) {
+      const hitItem = activeNotes[bestIdx];
+      hitItem.el.remove();
+      activeNotes.splice(bestIdx, 1);
+      combo += 1;
+      score += bestDist < 15 ? 100 + combo * 10 : 50 + combo * 5;
+      showMsg(bestDist < 15 ? "PERFECT!" : "GOOD!", bestDist < 15 ? "#4ef2b8" : "#ffd166");
+      updateHud();
+    } else {
+      combo = 0;
+      showMsg("MISS", "#ff5c8a");
+      updateHud();
+    }
+  }
+
+  function spawnPatternNote() {
+    if (!laneArea) return;
+    const types = ["thumb", "pluck", "ghost"];
+    const type = types[Math.floor(Math.random() * types.length)];
+    const xMap = { thumb: "22%", pluck: "50%", ghost: "78%" };
+
+    const el = document.createElement("div");
+    el.className = "note " + type;
+    el.textContent = type.toUpperCase();
+    el.style.left = xMap[type];
+    el.style.top = "-28px";
+    laneArea.appendChild(el);
+
+    activeNotes.push({ type, y: -28, el });
+  }
+
+  function loop() {
+    if (!isRunning || !laneArea) return;
+    const maxY = laneArea.clientHeight;
+
+    for (let i = activeNotes.length - 1; i >= 0; i--) {
+      const n = activeNotes[i];
+      n.y += 2.6;
+      n.el.style.top = n.y + "px";
+
+      if (n.y > maxY) {
+        n.el.remove();
+        activeNotes.splice(i, 1);
+        combo = 0;
+        showMsg("MISS", "#ff5c8a");
+        updateHud();
+      }
+    }
+
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function clearNotes() {
+    while (activeNotes.length > 0) {
+      activeNotes.pop().el.remove();
+    }
+  }
+
+  // 音階ボタン生成
+  if (notePicker) {
+    NOTES.forEach((n) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pitch-btn" + (n.midi === selectedMidi ? " active
