@@ -1,15 +1,38 @@
-# s21a21-netizen.github.io 👉リンク
-池崎亮介のサイト。
+# ライセンス・利用規約（日本語版）
 
-![License](https://img.shields.io/badge/License-All%20Rights%20Reserved-red) ![Status](https://img.shields.io/badge/Official%20Site-Verified-blue)
-
-## ライセンス・利用規約 / License & Terms
+![License](https://img.shields.io/badge/License-All%20Rights%20Reserved-red) ![Official](https://img.shields.io/badge/Author-Ryosuke%20Ikezaki-blue)
 
 > [!CAUTION]
-> **【警告 / WARNING】**
-> 無断転載・再配布・自作発言・なりすまし・偽造サイトの作成は固く禁止します。違反した場合は著作権法・不正競争防止法等に基づき法的措置をとる場合があります。
-> Unauthorized reproduction, redistribution, false claims of authorship, impersonation, and creation of spoof/fake sites are strictly prohibited. Violations may result in legal action under applicable copyright and anti-impersonation laws.
+> **【警告】偽造・無断転載・なりすまし厳禁**
+> 当サイトおよび掲載されているWebアプリ、データ、HTML/JSコード等の無断転載・再配布・自作発言・なりすまし・偽造サイトの作成は固く禁止します。
+
+## 1. 著作権・制作表記について
+当サイトおよび掲載されているWebアプリ（MIDIプレイヤー、シンセサイザー、各種ツール等）、画像、アイコン等の権利は、サイト管理人（池崎亮介）に帰属します。
+（※AIによる生成・補助を含め、企画・構成・公開は管理人が行っています。また、相互リンク先や他者制作のコンテンツの権利は各制作者様に帰属します。）
+
+## 2. 禁止事項（偽造・なりすまし対策）
+以下の行為は固く禁止します。
+* 当サイトのWebアプリやデータ、HTML/JSコード等の無断転載、無断再配布、ミラーサイトの構築
+* 自作発言（自分が作ったかのように偽って公開・配布する行為）
+* 管理人（池崎亮介）へのなりすまし、または偽造サイトの作成
+* クレジット（著作権表記）の削除や改ざん
+
+## 3. 違反時の法的措置および関連法令について
+上記の禁止事項に違反した場合、以下の法律に基づき、法的措置（差止請求、損害賠償請求、刑事告訴等）を講じる場合があります。
+* **著作権法**（無断複製・公衆送信・翻案・著作者人格権の侵害など）
+* **不正競争防止法**（誤認惹起行為、なりすまし・偽造サイトの運営など）
+* **刑法**（名誉毀損・業務妨害・不正アクセス等に関わる場合）
 
 > [!NOTE]
-> **【公式案内 / Official Notice】**
-> 公式
+> 日本の法令詳細については、デジタル庁「e-Gov法令検索」をご参照ください。
+> https://laws.e-gov.go.jp/
+
+## 4. 利用・紹介について（Freedom & Everyone）
+* 当サイトへのリンク、SNSや動画での紹介・プレイ画面の投稿は自由です！（サイト名やURLを載せてもらえると嬉しいです）
+* プログラムを参考にしたり改変して公開したりする場合は、必ず当サイト（池崎亮介）が元であることを明記してください。
+
+## 5. 免責事項
+当サイトのアプリや情報を使用したことによるトラブル・損害等について、管理人は一切の責任を負いません。
+
+---
+© 2026 池崎亮介 (F.E) All Rights Reserved.
