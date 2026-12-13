@@ -4,6 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>サイト</title>
+
+  <!-- =========================================================
+       ★ ファビコン設定（GitHubの favicon.ico を読み込み）
+       ========================================================= -->
+  <link rel="icon" href="favicon.ico" sizes="any">
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
@@ -138,6 +144,37 @@
       line-height: 1.5;
     }
 
+    /* =========================================================
+       ★ ニキシー管アクセスカウンター用スタイル
+       ========================================================= */
+    .counter-area {
+      max-width: 1100px;
+      margin: 0 auto 24px;
+      padding: 0 20px;
+    }
+    .counter-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      background-color: #181c24;
+      border: 1px solid #303644;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      color: #f3f4f6;
+      flex-wrap: wrap;
+    }
+    .counter-label {
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: #ff9f43;
+    }
+    .counter-box img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+    }
+
     /* 広告エリア用スタイル */
     .ad-footer {
       max-width: 1100px;
@@ -243,6 +280,16 @@
 
   <div class="bottom-banner">
     <p>これらすべて人工知能によって作られた物です（リンクのやつは全部うちがやってるけどね）<br>気に入ってくれたらうれしいとのことです！</p>
+  </div>
+
+  <!-- =========================================================
+       ★ ニキシー管アクセスカウンター
+       ========================================================= -->
+  <div class="counter-area">
+    <div class="counter-box">
+      <span class="counter-label">ACCESS COUNTER</span>
+      <img src="https://count.getloli.com/@ryo%20suke?theme=nixietube-1&amp;padding=7&amp;offset=0&amp;align=top&amp;scale=1&amp;pixelated=1&amp;darkmode=auto" alt="アクセスカウンター">
+    </div>
   </div>
 
   <!-- Dynamic DO!.jp 広告エリア -->
