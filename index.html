@@ -39,6 +39,48 @@
       z-index: 999;
     }
 
+    /* 雪遊びコントロールパネル */
+    .snow-controls {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 1000;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .snow-btn {
+      background: linear-gradient(135deg, #b91c1c, #991b1b);
+      color: #ffffff;
+      border: 2px solid #fef08a;
+      border-radius: 9999px;
+      padding: 10px 18px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+      transition: transform 0.15s, background 0.2s, box-shadow 0.2s;
+    }
+    .snow-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+    }
+    .snow-btn.active {
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      border-color: #ffffff;
+      box-shadow: 0 0 15px rgba(34, 197, 94, 0.6);
+    }
+    .snow-btn.clear-btn {
+      background: #1f2937;
+      border-color: #9ca3af;
+      display: none;
+    }
+    .snow-btn.clear-btn.show {
+      display: inline-block;
+    }
+
     header {
       display: flex;
       justify-content: space-between;
@@ -237,230 +279,4 @@
       padding: 18px 22px;
     }
 
-    /* =========================================================
-       ★ ニキシー管アクセスカウンター用スタイル
-       ========================================================= */
-    .counter-area {
-      max-width: 1100px;
-      margin: 0 auto 24px;
-      padding: 0 20px;
-    }
-    .counter-box {
-      display: inline-flex;
-      align-items: center;
-      gap: 12px;
-      padding: 10px 16px;
-      background: linear-gradient(135deg, #1b2820 0%, #2c1518 100%);
-      border: 1px solid #d4af37;
-      border-radius: 8px;
-      font-size: 0.85rem;
-      color: #f3f4f6;
-      flex-wrap: wrap;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.18);
-    }
-    .counter-label {
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      color: #fde047;
-    }
-    .counter-box img {
-      display: block;
-      max-width: 100%;
-      height: auto;
-    }
-
-    /* 広告エリア用スタイル */
-    .ad-footer {
-      max-width: 1100px;
-      margin: 0 auto 40px;
-      padding: 20px;
-      border-top: 2px dashed #bbf7d0;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      overflow-x: auto;
-    }
-    .ad-sp {
-      display: none;
-    }
-    @media (max-width: 900px) {
-      .ad-pc {
-        display: none;
-      }
-      .ad-sp {
-        display: inline-block;
-      }
-    }
-  </style>
-</head>
-<body>
-
-  <!-- 雪のアニメーション用キャンバス -->
-  <canvas id="snow-canvas"></canvas>
-
-  <header>
-    <div class="logo">🎄 サイト</div>
-    <nav>
-      <ul>
-        <li><a href="index.html">ホーム</a></li>
-        <li><a href="3d.html">3Dモデルづくり</a></li>
-        <li><a href="game.html">ゲーム</a></li>
-        <li><a href="PAZL.html">パズル</a></li>
-        <li><a href="midi.html">MIDIプレイヤー</a></li>
-        <li><a href="icon-tenji.html">アイコン展示会場</a></li>
-        <li><a href="browser.html">ウェブブラウザ</a></li>
-        <li><a href="sequencer.html">簡易シーケンサー</a></li>
-        <li><a href="track.html">トラック分け</a></li>
-        <li><a href="synth.html">シンセサイザー</a></li>
-        <li><a href="paint.html">お絵かき</a></li>
-      </ul>
-    </nav>
-  </header>
-
-  <!-- イルミネーション電飾 -->
-  <div class="garland-lights" aria-hidden="true">
-    <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
-    <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
-    <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
-    <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
-  </div>
-
-  <div class="hero">
-    <h1>🎅 サイト 🎄</h1>
-    <div class="xmas-subtitle">MERRY CHRISTMAS 2026</div>
-  </div>
-
-  <div class="container">
-    <div class="profile-section">
-      <p>こんにちは！池崎亮介です(本名じゃないっすよ)</p>
-      <p>私は、主にTwitter(現 X)で活動しています</p>
-      <p>ガジェットオタクとしていますがあんまわからないことがあるので間違えた情報だったら教えてくれると嬉しいです</p>
-      <p class="sub-text" style="margin-top: 24px;">freedom<br>everyone<br>F.Eを目標でGEMINIとこのサイトを運営しております</p>
-    </div>
-
-    <div class="form-section">
-      <iframe src="https://forms.gle/WCSAGA5wcjjP5j7eA" loading="lazy">読み込み中...</iframe>
-    </div>
-
-    <div class="links-section">
-      <h3>🎁 相互リンク</h3>
-      <div class="link-card">
-        <span class="name">iMAC G3</span><span class="handle">@imacg3love</span><br>
-        <a href="https://imacg3.xblog.jp" target="_blank" rel="noopener">https://imacg3.xblog.jp</a>
-      </div>
-      <div class="link-card">
-        <span class="name">Taitai2661</span><span class="handle">@taitai2661dayo</span><br>
-        <a href="https://ta26.top/" target="_blank" rel="noopener">https://ta26.top/</a>
-      </div>
-      <div class="link-card">
-        <span class="name">Agepan.vbs</span><span class="handle">@Agepan_vbs</span><br>
-        <a href="https://agepa-n.xyz/" target="_blank" rel="noopener">https://agepa-n.xyz/</a>
-      </div>
-      <div class="link-card">
-        <span class="name">みまさか</span><span class="handle">X @mimasaka_sendai YT @Mimasaka-sendai</span><br>
-        <a href="https://youtube.com/@Mimasaka-sendai" target="_blank" rel="noopener">https://youtube.com/@Mimasaka-sendai</a>
-      </div>
-      <div class="link-card">
-        <span class="name">Hikaproj</span><span class="handle">@hikaproj</span><br>
-        <a href="https://t.co/M3mROYYK9g" target="_blank" rel="noopener">https://t.co/M3mROYYK9g</a>
-      </div>
-      <div class="link-card">
-        <span class="name">ゆん</span><span class="handle">@yuyun_ps274</span><br>
-        <a href="https://x.com/yuyun_ps274" target="_blank" rel="noopener">https://x.com/yuyun_ps274</a>
-      </div>
-      <div class="link-card">
-        <span class="name">すある</span><span class="handle">@suasan_2525</span><br>
-        <a href="https://x.com/suasan_2525" target="_blank" rel="noopener">https://x.com/suasan_2525</a>
-      </div>
-      <div class="link-card">
-        <span class="name">OC @第二拠点</span><span class="handle">@11359OC</span><br>
-        <a href="https://x.com/11359OC" target="_blank" rel="noopener">https://x.com/11359OC</a>
-      </div>
-      <div class="link-card">
-        <span class="name">ちくわ練り物</span><span class="handle">@hyper_os3</span><br>
-        <a href="https://tikuwa.me" target="_blank" rel="noopener">tikuwa.me</a>
-      </div>
-      <p style="font-size: 0.85rem; color: #6b7280; margin-top: 20px;">ここの欄募集中</p>
-    </div>
-  </div>
-
-  <div class="bottom-banner">
-    <p>🎄 これらすべて人工知能によって作られた物です（リンクのやつは全部うちがやってるけどね）<br>気に入ってくれたらうれしいとのことです！メリークリスマス！ 🎁</p>
-  </div>
-
-  <!-- =========================================================
-       ★ ニキシー管アクセスカウンター
-       ========================================================= -->
-  <div class="counter-area">
-    <div class="counter-box">
-      <span class="counter-label">❄ ACCESS COUNTER</span>
-      <img src="https://count.getloli.com/@ryo%20suke?theme=nixietube-1&amp;padding=7&amp;offset=0&amp;align=top&amp;scale=1&amp;pixelated=1&amp;darkmode=auto" alt="アクセスカウンター">
-    </div>
-  </div>
-
-  <!-- Dynamic DO!.jp 広告エリア -->
-  <footer class="ad-footer">
-    <script src="https://ad.ddo.jp/ddojp_ad.js"></script>
-    <span id="ddo_ad_area_728x90" class="ad-pc"></span>
-    <script>
-      if (window.innerWidth > 900) {
-        ddo_jp_ad('ryo-suke.ddo.jp', 0, 'ddo_ad_area_728x90');
-      }
-    </script>
-    <span id="ddo_ad_area_320x50sp" class="ad-sp"></span>
-    <script>
-      if (window.innerWidth <= 900) {
-        ddo_jp_ad('ryo-suke.ddo.jp', 2, 'ddo_ad_area_320x50sp');
-      }
-    </script>
-  </footer>
-
-  <!-- 雪を降らせるスクリプト -->
-  <script>
-    const canvas = document.getElementById('snow-canvas');
-    const ctx = canvas.getContext('2d');
-    let width = canvas.width = window.innerWidth;
-    let height = canvas.height = window.innerHeight;
-
-    window.addEventListener('resize', () => {
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
-    });
-
-    const snowflakes = Array.from({ length: 55 }, () => ({
-      x: Math.random() * width,
-      y: Math.random() * height,
-      r: Math.random() * 3 + 1.5,
-      d: Math.random() * 1 + 0.5,
-      drift: Math.random() * 0.6 - 0.3
-    }));
-
-    function drawSnow() {
-      ctx.clearRect(0, 0, width, height);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-      ctx.shadowColor = 'rgba(180, 210, 255, 0.8)';
-      ctx.shadowBlur = 4;
-      ctx.beginPath();
-      for (const f of snowflakes) {
-        ctx.moveTo(f.x, f.y);
-        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-      }
-      ctx.fill();
-
-      for (const f of snowflakes) {
-        f.y += f.d;
-        f.x += f.drift + Math.sin(f.y * 0.01) * 0.3;
-        if (f.y > height) {
-          f.y = -5;
-          f.x = Math.random() * width;
-        }
-        if (f.x > width) f.x = 0;
-        if (f.x < 0) f.x = width;
-      }
-      requestAnimationFrame(drawSnow);
-    }
-    drawSnow();
-  </script>
-
-</body>
-</html>
+    /*
