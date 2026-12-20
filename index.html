@@ -279,4 +279,369 @@
       padding: 18px 22px;
     }
 
-    /*
+    /* =========================================================
+       ★ ニキシー管アクセスカウンター用スタイル
+       ========================================================= */
+    .counter-area {
+      max-width: 1100px;
+      margin: 0 auto 24px;
+      padding: 0 20px;
+    }
+    .counter-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      background: linear-gradient(135deg, #1b2820 0%, #2c1518 100%);
+      border: 1px solid #d4af37;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      color: #f3f4f6;
+      flex-wrap: wrap;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+    }
+    .counter-label {
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: #fde047;
+    }
+    .counter-box img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+    }
+
+    /* 広告エリア用スタイル */
+    .ad-footer {
+      max-width: 1100px;
+      margin: 0 auto 80px;
+      padding: 20px;
+      border-top: 2px dashed #bbf7d0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow-x: auto;
+    }
+    .ad-sp {
+      display: none;
+    }
+    @media (max-width: 900px) {
+      .ad-pc {
+        display: none;
+      }
+      .ad-sp {
+        display: inline-block;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 雪のアニメーション用キャンバス -->
+  <canvas id="snow-canvas"></canvas>
+
+  <!-- 雪で遊ぶボタン -->
+  <div class="snow-controls">
+    <button id="clear-snow-btn" class="snow-btn clear-btn" type="button">🧹 雪を掃除</button>
+    <button id="toggle-physics-btn" class="snow-btn" type="button">❄️ 雪で遊ぶ: OFF</button>
+  </div>
+
+  <header>
+    <div class="logo">🎄 サイト</div>
+    <nav>
+      <ul>
+        <li><a href="index.html">ホーム</a></li>
+        <li><a href="3d.html">3Dモデルづくり</a></li>
+        <li><a href="game.html">ゲーム</a></li>
+        <li><a href="PAZL.html">パズル</a></li>
+        <li><a href="midi.html">MIDIプレイヤー</a></li>
+        <li><a href="icon-tenji.html">アイコン展示会場</a></li>
+        <li><a href="browser.html">ウェブブラウザ</a></li>
+        <li><a href="sequencer.html">簡易シーケンサー</a></li>
+        <li><a href="track.html">トラック分け</a></li>
+        <li><a href="synth.html">シンセサイザー</a></li>
+        <li><a href="paint.html">お絵かき</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <!-- イルミネーション電飾 -->
+  <div class="garland-lights" aria-hidden="true">
+    <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+    <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+    <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+    <span class="bulb"></span><span class="bulb"></span><span class="bulb"></span><span class="bulb"></span>
+  </div>
+
+  <div class="hero">
+    <h1>🎅 サイト 🎄</h1>
+    <div class="xmas-subtitle">MERRY CHRISTMAS 2026</div>
+  </div>
+
+  <div class="container">
+    <div class="profile-section">
+      <p>こんにちは！池崎亮介です(本名じゃないっすよ)</p>
+      <p>私は、主にTwitter(現 X)で活動しています</p>
+      <p>ガジェットオタクとしていますがあんまわからないことがあるので間違えた情報だったら教えてくれると嬉しいです</p>
+      <p class="sub-text" style="margin-top: 24px;">freedom<br>everyone<br>F.Eを目標でGEMINIとこのサイトを運営しております</p>
+    </div>
+
+    <div class="form-section">
+      <iframe src="https://forms.gle/WCSAGA5wcjjP5j7eA" loading="lazy">読み込み中...</iframe>
+    </div>
+
+    <div class="links-section">
+      <h3>🎁 相互リンク</h3>
+      <div class="link-card">
+        <span class="name">iMAC G3</span><span class="handle">@imacg3love</span><br>
+        <a href="https://imacg3.xblog.jp" target="_blank" rel="noopener">https://imacg3.xblog.jp</a>
+      </div>
+      <div class="link-card">
+        <span class="name">Taitai2661</span><span class="handle">@taitai2661dayo</span><br>
+        <a href="https://ta26.top/" target="_blank" rel="noopener">https://ta26.top/</a>
+      </div>
+      <div class="link-card">
+        <span class="name">Agepan.vbs</span><span class="handle">@Agepan_vbs</span><br>
+        <a href="https://agepa-n.xyz/" target="_blank" rel="noopener">https://agepa-n.xyz/</a>
+      </div>
+      <div class="link-card">
+        <span class="name">みまさか</span><span class="handle">X @mimasaka_sendai YT @Mimasaka-sendai</span><br>
+        <a href="https://youtube.com/@Mimasaka-sendai" target="_blank" rel="noopener">https://youtube.com/@Mimasaka-sendai</a>
+      </div>
+      <div class="link-card">
+        <span class="name">Hikaproj</span><span class="handle">@hikaproj</span><br>
+        <a href="https://t.co/M3mROYYK9g" target="_blank" rel="noopener">https://t.co/M3mROYYK9g</a>
+      </div>
+      <div class="link-card">
+        <span class="name">ゆん</span><span class="handle">@yuyun_ps274</span><br>
+        <a href="https://x.com/yuyun_ps274" target="_blank" rel="noopener">https://x.com/yuyun_ps274</a>
+      </div>
+      <div class="link-card">
+        <span class="name">すある</span><span class="handle">@suasan_2525</span><br>
+        <a href="https://x.com/suasan_2525" target="_blank" rel="noopener">https://x.com/suasan_2525</a>
+      </div>
+      <div class="link-card">
+        <span class="name">OC @第二拠点</span><span class="handle">@11359OC</span><br>
+        <a href="https://x.com/11359OC" target="_blank" rel="noopener">https://x.com/11359OC</a>
+      </div>
+      <div class="link-card">
+        <span class="name">ちくわ練り物</span><span class="handle">@hyper_os3</span><br>
+        <a href="https://tikuwa.me" target="_blank" rel="noopener">tikuwa.me</a>
+      </div>
+      <p style="font-size: 0.85rem; color: #6b7280; margin-top: 20px;">ここの欄募集中</p>
+    </div>
+  </div>
+
+  <div class="bottom-banner">
+    <p>🎄 これらすべて人工知能によって作られた物です（リンクのやつは全部うちがやってるけどね）<br>気に入ってくれたらうれしいとのことです！メリークリスマス！ 🎁</p>
+  </div>
+
+  <!-- =========================================================
+       ★ ニキシー管アクセスカウンター
+       ========================================================= -->
+  <div class="counter-area">
+    <div class="counter-box">
+      <span class="counter-label">❄ ACCESS COUNTER</span>
+      <img src="https://count.getloli.com/@ryo%20suke?theme=nixietube-1&amp;padding=7&amp;offset=0&amp;align=top&amp;scale=1&amp;pixelated=1&amp;darkmode=auto" alt="アクセスカウンター">
+    </div>
+  </div>
+
+  <!-- Dynamic DO!.jp 広告エリア -->
+  <footer class="ad-footer">
+    <script src="https://ad.ddo.jp/ddojp_ad.js"></script>
+    <span id="ddo_ad_area_728x90" class="ad-pc"></span>
+    <script>
+      if (window.innerWidth > 900) {
+        ddo_jp_ad('ryo-suke.ddo.jp', 0, 'ddo_ad_area_728x90');
+      }
+    </script>
+    <span id="ddo_ad_area_320x50sp" class="ad-sp"></span>
+    <script>
+      if (window.innerWidth <= 900) {
+        ddo_jp_ad('ryo-suke.ddo.jp', 2, 'ddo_ad_area_320x50sp');
+      }
+    </script>
+  </footer>
+
+  <!-- 雪を降らせる＆物理演算で遊ぶスクリプト -->
+  <script>
+    const canvas = document.getElementById('snow-canvas');
+    const ctx = canvas.getContext('2d');
+    const toggleBtn = document.getElementById('toggle-physics-btn');
+    const clearBtn = document.getElementById('clear-snow-btn');
+
+    let width = canvas.width = window.innerWidth;
+    let height = canvas.height = window.innerHeight;
+    let physicsMode = false;
+
+    // 積もった雪の高さマップ（1pxごとだと重いので4px単位）
+    const binSize = 4;
+    let snowPiles = new Float32Array(Math.ceil(width / binSize));
+
+    window.addEventListener('resize', () => {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+      snowPiles = new Float32Array(Math.ceil(width / binSize));
+    });
+
+    // マウス・タッチ位置
+    const pointer = { x: -999, y: -999, active: false };
+    window.addEventListener('pointermove', (e) => {
+      pointer.x = e.clientX;
+      pointer.y = e.clientY;
+      pointer.active = true;
+    });
+    window.addEventListener('pointerleave', () => {
+      pointer.active = false;
+    });
+
+    // クリック/タップで雪をドバッと出す
+    window.addEventListener('pointerdown', (e) => {
+      if (!physicsMode) return;
+      if (e.target.closest('.snow-controls')) return;
+      for (let i = 0; i < 25; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 5 + 2;
+        snowflakes.push({
+          x: e.clientX,
+          y: e.clientY,
+          r: Math.random() * 3.5 + 1.8,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 2,
+          d: Math.random() * 1 + 0.5,
+          drift: Math.random() * 0.6 - 0.3,
+          temp: true
+        });
+      }
+      // 重くなりすぎないように上限管理
+      if (snowflakes.length > 350) {
+        snowflakes.splice(0, snowflakes.length - 350);
+      }
+    });
+
+    const snowflakes = Array.from({ length: 65 }, () => createFlake());
+
+    function createFlake() {
+      return {
+        x: Math.random() * width,
+        y: Math.random() * height,
+        r: Math.random() * 3 + 1.5,
+        vx: 0,
+        vy: Math.random() * 1 + 0.5,
+        d: Math.random() * 1 + 0.5,
+        drift: Math.random() * 0.6 - 0.3,
+        temp: false
+      };
+    }
+
+    function resetFlake(f) {
+      f.x = Math.random() * width;
+      f.y = -10;
+      f.vx = 0;
+      f.vy = Math.random() * 1 + 0.5;
+    }
+
+    // ボタン切り替え
+    toggleBtn.addEventListener('click', () => {
+      physicsMode = !physicsMode;
+      toggleBtn.classList.toggle('active', physicsMode);
+      clearBtn.classList.toggle('show', physicsMode);
+      toggleBtn.textContent = physicsMode ? '❄️ 雪で遊ぶ: ON (クリックで増える!)' : '❄️ 雪で遊ぶ: OFF';
+      if (physicsMode && snowflakes.length < 110) {
+        for (let i = 0; i < 45; i++) snowflakes.push(createFlake());
+      }
+    });
+
+    // 雪掃除ボタン
+    clearBtn.addEventListener('click', () => {
+      snowPiles.fill(0);
+      // 増えすぎた一時的な雪をリセット
+      for (let i = snowflakes.length - 1; i >= 0; i--) {
+        if (snowflakes[i].temp) snowflakes.splice(i, 1);
+      }
+    });
+
+    function drawSnow() {
+      ctx.clearRect(0, 0, width, height);
+
+      // 物理モード中は積もった雪を描画
+      if (physicsMode) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.beginPath();
+        ctx.moveTo(0, height);
+        for (let i = 0; i < snowPiles.length; i++) {
+          // 隣と少しならして滑らかな雪山にする
+          const left = i > 0 ? snowPiles[i - 1] : snowPiles[i];
+          const right = i < snowPiles.length - 1 ? snowPiles[i + 1] : snowPiles[i];
+          snowPiles[i] = snowPiles[i] * 0.94 + (left + right) * 0.03;
+          ctx.lineTo(i * binSize, height - snowPiles[i]);
+        }
+        ctx.lineTo(width, height);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 雪の粒を描画＆更新
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.shadowColor = 'rgba(180, 210, 255, 0.8)';
+      ctx.shadowBlur = 4;
+      ctx.beginPath();
+
+      for (let i = snowflakes.length - 1; i >= 0; i--) {
+        const f = snowflakes[i];
+        ctx.moveTo(f.x, f.y);
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+
+        if (physicsMode) {
+          // 重力と空気抵抗
+          f.vy += 0.04;
+          f.vx *= 0.985;
+          f.vy *= 0.992;
+
+          // マウス/指で吹き飛ばす力
+          if (pointer.active) {
+            const dx = f.x - pointer.x;
+            const dy = f.y - pointer.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist < 100 && dist > 0) {
+              const force = (100 - dist) / 100;
+              f.vx += (dx / dist) * force * 0.9;
+              f.vy += (dy / dist) * force * 0.9 - 0.15;
+            }
+          }
+
+          f.x += f.vx + f.drift;
+          f.y += f.vy;
+
+          // 積雪との当たり判定
+          const binIdx = Math.max(0, Math.min(snowPiles.length - 1, Math.floor(f.x / binSize)));
+          const groundY = height - snowPiles[binIdx];
+          if (f.y + f.r >= groundY) {
+            if (snowPiles[binIdx] < height * 0.28) {
+              snowPiles[binIdx] += f.r * 0.65;
+            }
+            if (f.temp) {
+              snowflakes.splice(i, 1);
+              continue;
+            } else {
+              resetFlake(f);
+            }
+          }
+        } else {
+          // 通常モード（ふわふわ降るだけ）
+          f.y += f.d;
+          f.x += f.drift + Math.sin(f.y * 0.01) * 0.3;
+          if (f.y > height) resetFlake(f);
+        }
+
+        if (f.x > width + 10) f.x = -5;
+        if (f.x < -10) f.x = width + 5;
+      }
+      ctx.fill();
+      requestAnimationFrame(drawSnow);
+    }
+    drawSnow();
+  </script>
+
+</body>
+</html>
