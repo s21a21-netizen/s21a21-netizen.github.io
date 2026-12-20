@@ -27,12 +27,12 @@
       line-height: 1.6;
       overflow-x: hidden;
     }
-    body.snowball-active {
+    body.play-active {
       user-select: none;
       -webkit-user-select: none;
     }
 
-    /* 雪・雪玉・着弾エフェクト用キャンバス */
+    /* 雪・雪玉・氷上パック用キャンバス */
     #snow-canvas {
       position: fixed;
       inset: 0;
@@ -41,13 +41,13 @@
       pointer-events: none;
       z-index: 999;
     }
-    body.snowball-active #snow-canvas {
+    body.play-active #snow-canvas {
       pointer-events: auto;
       touch-action: none;
       cursor: crosshair;
     }
 
-    /* 雪投げコントロール */
+    /* 冬の物理遊びコントロール */
     .snow-controls {
       position: fixed;
       bottom: 20px;
@@ -63,8 +63,8 @@
       color: #ffffff;
       border: 2px solid #fef08a;
       border-radius: 9999px;
-      padding: 10px 18px;
-      font-size: 0.9rem;
+      padding: 10px 16px;
+      font-size: 0.88rem;
       font-weight: 700;
       font-family: inherit;
       cursor: pointer;
@@ -78,6 +78,15 @@
       background: linear-gradient(135deg, #16a34a, #15803d);
       border-color: #ffffff;
       box-shadow: 0 0 15px rgba(34, 197, 94, 0.6);
+    }
+    .snow-btn.puck-btn {
+      background: linear-gradient(135deg, #0369a1, #075985);
+      border-color: #bae6fd;
+    }
+    .snow-btn.puck-btn.active {
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      border-color: #ffffff;
+      box-shadow: 0 0 15px rgba(56, 189, 248, 0.65);
     }
     .snow-btn.clear-btn {
       background: #1f2937;
@@ -126,7 +135,6 @@
       color: #dc2626;
     }
 
-    /* クリスマス風イルミネーションライン */
     .garland-lights {
       display: flex;
       justify-content: space-around;
@@ -343,8 +351,9 @@
   <canvas id="snow-canvas"></canvas>
 
   <div class="snow-controls">
-    <button id="clear-ball-btn" class="snow-btn clear-btn" type="button">🧹 クリア</button>
-    <button id="throw-mode-btn" class="snow-btn" type="button">⛄ 雪投げモード: OFF</button>
+    <button id="clear-play-btn" class="snow-btn clear-btn" type="button">🧹 クリア</button>
+    <button id="throw-mode-btn" class="snow-btn" type="button">⛄ 雪投げ: OFF</button>
+    <button id="puck-mode-btn" class="snow-btn puck-btn" type="button">🧊 氷上パック: OFF</button>
   </div>
 
   <header>
@@ -463,11 +472,12 @@
     const canvas = document.getElementById('snow-canvas');
     const ctx = canvas.getContext('2d');
     const throwBtn = document.getElementById('throw-mode-btn');
-    const clearBtn = document.getElementById('clear-ball-btn');
+    const puckBtn = document.getElementById('puck-mode-btn');
+    const clearBtn = document.getElementById('clear-play-btn');
 
     let width = canvas.width = window.innerWidth;
     let height = canvas.height = window.innerHeight;
-    let throwMode = false;
+    let mode = 'none'; // 'none' | 'throw' | 'puck'
     let shakeTime = 0;
 
     window.addEventListener('resize', () => {
@@ -475,7 +485,6 @@
       height = canvas.height = window.innerHeight;
     });
 
-    // 背景の雪
     const flakes = Array.from({ length: 50 }, () => ({
       x: Math.random() * width,
       y: Math.random() * height,
@@ -484,31 +493,39 @@
       vx: Math.random() * 0.5 - 0.25
     }));
 
-    // 飛んでる雪玉＆着弾パーティクル
     const snowballs = [];
+    const pucks = [];
     const particles = [];
-
-    // ドラッグで狙いをつけて投げる状態
     const aim = { active: false, startX: 0, startY: 0, currX: 0, currY: 0 };
 
-    throwBtn.addEventListener('click', () => {
-      throwMode = !throwMode;
-      document.body.classList.toggle('snowball-active', throwMode);
-      throwBtn.classList.toggle('active', throwMode);
-      clearBtn.classList.toggle('show', throwMode);
-      throwBtn.textContent = throwMode
-        ? '⛄ 雪投げモード: ON（ドラッグで投げる！）'
-        : '⛄ 雪投げモード: OFF';
+    function syncModeUI() {
+      document.body.classList.toggle('play-active', mode !== 'none');
+      throwBtn.classList.toggle('active', mode === 'throw');
+      puckBtn.classList.toggle('active', mode === 'puck');
+      clearBtn.classList.toggle('show', mode !== 'none');
+      throwBtn.textContent = mode === 'throw' ? '⛄ 雪投げ: ON' : '⛄ 雪投げ: OFF';
+      puckBtn.textContent = mode === 'puck' ? '🧊 氷上パック: ON' : '🧊 氷上パック: OFF';
       aim.active = false;
+    }
+
+    throwBtn.addEventListener('click', () => {
+      mode = mode === 'throw' ? 'none' : 'throw';
+      syncModeUI();
+    });
+
+    puckBtn.addEventListener('click', () => {
+      mode = mode === 'puck' ? 'none' : 'puck';
+      syncModeUI();
     });
 
     clearBtn.addEventListener('click', () => {
       snowballs.length = 0;
+      pucks.length = 0;
       particles.length = 0;
     });
 
     canvas.addEventListener('pointerdown', (e) => {
-      if (!throwMode) return;
+      if (mode === 'none') return;
       aim.active = true;
       aim.startX = aim.currX = e.clientX;
       aim.startY = aim.currY = e.clientY;
@@ -528,51 +545,54 @@
       const dy = aim.startY - aim.currY;
       const dist = Math.hypot(dx, dy);
 
-      // ちょいタップなら上向きに軽く投げる、ドラッグなら引っ張った逆方向へ飛ばす
-      let vx, vy;
-      if (dist < 12) {
-        vx = (Math.random() - 0.5) * 4;
-        vy = -11;
-      } else {
-        const power = Math.min(dist * 0.14, 24);
-        const angle = Math.atan2(dy, dx);
-        vx = Math.cos(angle) * power;
-        vy = Math.sin(angle) * power;
+      if (mode === 'throw') {
+        let vx, vy;
+        if (dist < 12) {
+          vx = (Math.random() - 0.5) * 4;
+          vy = -11;
+        } else {
+          const power = Math.min(dist * 0.14, 24);
+          const angle = Math.atan2(dy, dx);
+          vx = Math.cos(angle) * power;
+          vy = Math.sin(angle) * power;
+        }
+        snowballs.push({ x: aim.startX, y: aim.startY, vx, vy, r: 12, rot: 0, vRot: vx * 0.05 });
+      } else if (mode === 'puck') {
+        const power = dist < 12 ? 9 : Math.min(dist * 0.16, 26);
+        const angle = dist < 12 ? Math.random() * Math.PI * 2 : Math.atan2(dy, dx);
+        pucks.push({
+          x: aim.startX,
+          y: aim.startY,
+          vx: Math.cos(angle) * power,
+          vy: Math.sin(angle) * power,
+          r: 16,
+          color: ['#0284c7', '#dc2626', '#16a34a', '#eab308'][pucks.length % 4]
+        });
       }
-
-      snowballs.push({
-        x: aim.startX,
-        y: aim.startY,
-        vx,
-        vy,
-        r: 12,
-        rot: 0,
-        vRot: vx * 0.05
-      });
     });
 
-    function burstSnow(x, y, count = 18) {
+    function burstSnow(x, y, count = 18, color = '255, 255, 255') {
       for (let i = 0; i < count; i++) {
         const angle = Math.random() * Math.PI * 2;
         const speed = Math.random() * 6 + 1.5;
         particles.push({
-          x,
-          y,
+          x, y,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed - 2,
           r: Math.random() * 4 + 1.5,
-          alpha: 1
+          alpha: 1,
+          color
         });
       }
-      shakeTime = 6;
+      shakeTime = 5;
     }
 
     function loop() {
       ctx.clearRect(0, 0, width, height);
-
       ctx.save();
+
       if (shakeTime > 0) {
-        const mag = shakeTime * 0.7;
+        const mag = shakeTime * 0.65;
         ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
         shakeTime--;
       }
@@ -582,49 +602,35 @@
       for (const f of flakes) {
         f.y += f.vy;
         f.x += f.vx + Math.sin(f.y * 0.01) * 0.25;
-        if (f.y > height) {
-          f.y = -5;
-          f.x = Math.random() * width;
-        }
+        if (f.y > height) { f.y = -5; f.x = Math.random() * width; }
         ctx.beginPath();
         ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // 狙い線（スリングショット風）
-      if (throwMode && aim.active) {
+      // 狙い線
+      if (mode !== 'none' && aim.active) {
         const dx = aim.startX - aim.currX;
         const dy = aim.startY - aim.currY;
         ctx.save();
         ctx.setLineDash([6, 6]);
-        ctx.strokeStyle = '#ef4444';
+        ctx.strokeStyle = mode === 'puck' ? '#0284c7' : '#ef4444';
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.moveTo(aim.startX, aim.startY);
         ctx.lineTo(aim.startX + dx * 1.4, aim.startY + dy * 1.4);
         ctx.stroke();
-
-        ctx.setLineDash([]);
-        ctx.fillStyle = '#ffffff';
-        ctx.strokeStyle = '#14532d';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(aim.startX, aim.startY, 12, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
         ctx.restore();
       }
 
-      // 飛んでる雪玉
+      // 雪玉（重力あり）
       for (let i = snowballs.length - 1; i >= 0; i--) {
         const b = snowballs[i];
-        b.vy += 0.45; // 重力
+        b.vy += 0.45;
         b.x += b.vx;
         b.y += b.vy;
         b.rot += b.vRot;
 
-        // 奥行き感（少し縮みながら飛ぶ）
-        const scale = Math.max(0.55, 1 - Math.abs(b.vy) * 0.015);
         ctx.save();
         ctx.translate(b.x, b.y);
         ctx.rotate(b.rot);
@@ -632,33 +638,76 @@
         ctx.strokeStyle = '#cbd5e1';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(0, 0, b.r * scale, 0, Math.PI * 2);
+        ctx.arc(0, 0, b.r, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
         ctx.restore();
 
-        // 画面端や床に着弾
         if (b.y >= height - 6 || b.x < -20 || b.x > width + 20) {
           burstSnow(Math.max(0, Math.min(width, b.x)), Math.min(height - 4, b.y), 20);
           snowballs.splice(i, 1);
         }
       }
 
-      // 着弾パーティクル
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.vy += 0.25;
+      // 氷上パック（低摩擦＆壁反射＆パック同士の衝突）
+      for (let i = 0; i < pucks.length; i++) {
+        const p = pucks[i];
         p.x += p.vx;
         p.y += p.vy;
-        p.alpha -= 0.03;
+        p.vx *= 0.992;
+        p.vy *= 0.992;
 
-        if (p.alpha <= 0) {
-          particles.splice(i, 1);
-          continue;
+        if (p.x - p.r < 0) { p.x = p.r; p.vx *= -0.88; burstSnow(p.x, p.y, 6, '186, 230, 253'); }
+        if (p.x + p.r > width) { p.x = width - p.r; p.vx *= -0.88; burstSnow(p.x, p.y, 6, '186, 230, 253'); }
+        if (p.y - p.r < 0) { p.y = p.r; p.vy *= -0.88; burstSnow(p.x, p.y, 6, '186, 230, 253'); }
+        if (p.y + p.r > height) { p.y = height - p.r; p.vy *= -0.88; burstSnow(p.x, p.y, 6, '186, 230, 253'); }
+
+        for (let j = i + 1; j < pucks.length; j++) {
+          const q = pucks[j];
+          const dx = q.x - p.x;
+          const dy = q.y - p.y;
+          const dist = Math.hypot(dx, dy);
+          const minDist = p.r + q.r;
+          if (dist > 0 && dist < minDist) {
+            const nx = dx / dist;
+            const ny = dy / dist;
+            const overlap = (minDist - dist) * 0.5;
+            p.x -= nx * overlap; p.y -= ny * overlap;
+            q.x += nx * overlap; q.y += ny * overlap;
+            const dvx = q.vx - p.vx;
+            const dvy = q.vy - p.vy;
+            const impulse = dvx * nx + dvy * ny;
+            if (impulse < 0) {
+              p.vx += impulse * nx * 0.92;
+              p.vy += impulse * ny * 0.92;
+              q.vx -= impulse * nx * 0.92;
+              q.vy -= impulse * ny * 0.92;
+            }
+          }
         }
-        ctx.fillStyle = `rgba(255, 255, 255, ${p.alpha})`;
+
+        ctx.save();
+        ctx.fillStyle = p.color;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // パーティクル
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.vy += 0.22;
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.alpha -= 0.03;
+        if (pt.alpha <= 0) { particles.splice(i, 1); continue; }
+        ctx.fillStyle = `rgba(${pt.color}, ${pt.alpha})`;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
         ctx.fill();
       }
 
