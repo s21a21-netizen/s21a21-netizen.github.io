@@ -364,11 +364,8 @@
     <button id="clear-play-btn" class="snow-btn clear-btn" type="button">🧹 クリア</button>
     <button id="throw-mode-btn" class="snow-btn" type="button">⛄ 雪投げ: OFF</button>
     <button id="puck-mode-btn" class="snow-btn puck-btn" type="button">🧊 氷上パック: OFF</button>
-    <button id="music-btn" class="snow-btn music-btn" type="button">🎵 戦メリ: 再生</button>
+    <button id="music-btn" class="snow-btn music-btn" type="button">🎵 ジングルベル: 再生</button>
   </div>
-
-  <!-- GitHubリポジトリに配置したMP3 -->
-  <audio id="bgm-audio" src="snml.mp3" preload="none" loop></audio>
 
   <header>
     <div class="logo">🎄 サイト</div>
@@ -489,11 +486,6 @@
     const puckBtn = document.getElementById('puck-mode-btn');
     const clearBtn = document.getElementById('clear-play-btn');
     const musicBtn = document.getElementById('music-btn');
-    const bgmAudio = document.getElementById('bgm-audio');
-
-    // GitHubリポジトリ内のMP3パス（サブフォルダなら "audio/snml.mp3" に変更）
-    const BGM_FILE = 'snml.mp3';
-    bgmAudio.src = encodeURI(BGM_FILE);
 
     let width = canvas.width = window.innerWidth;
     let height = canvas.height = window.innerHeight;
@@ -737,28 +729,88 @@
     loop();
 
     // =========================================================
-    // ★ GitHub配置MP3再生コントロール（snml.mp3）
+    // ★ Web Audio API：ジングルベル（ループ再生）
     // =========================================================
-    musicBtn.addEventListener('click', async () => {
-      if (bgmAudio.paused) {
-        try {
-          await bgmAudio.play();
-          musicBtn.classList.add('active');
-          musicBtn.textContent = '⏹ 戦メリ: 停止';
-        } catch (err) {
-          console.error('MP3再生に失敗しました:', err);
-          musicBtn.textContent = '⚠️ MP3確認';
-        }
-      } else {
-        bgmAudio.pause();
-        musicBtn.classList.remove('active');
-        musicBtn.textContent = '🎵 戦メリ: 再生';
-      }
-    });
+    let audioCtx = null;
+    let isPlayingMusic = false;
+    let musicTimer = null;
+    let stepIndex = 0;
 
-    bgmAudio.addEventListener('error', () => {
-      musicBtn.classList.remove('active');
-      musicBtn.textContent = '⚠️ MP3未配置';
+    function midiToFreq(midi) {
+      return 440 * Math.pow(2, (midi - 69) / 12);
+    }
+
+    // [midiNote, beats]（E4=64, G4=67, A4=69, B4=71, C5=72）
+    const jingleBells = [
+      [76, 0.5], [76, 0.5], [76, 1.0],
+      [76, 0.5], [76, 0.5], [76, 1.0],
+      [76, 0.5], [79, 0.5], [72, 0.75], [74, 0.25], [76, 2.0],
+      [77, 0.5], [77, 0.5], [77, 0.75], [77, 0.25],
+      [77, 0.5], [76, 0.5], [76, 0.5], [76, 0.25], [76, 0.25],
+      [76, 0.5], [74, 0.5], [74, 0.5], [76, 0.5], [74, 1.0], [79, 1.0]
+    ];
+
+    function playJingleNote(midi, durationSec) {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const freq = midiToFreq(midi);
+
+      const osc = audioCtx.createOscillator();
+      const bell = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      const bellGain = audioCtx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+
+      bell.type = 'sine';
+      bell.frequency.setValueAtTime(freq * 2.5, now);
+      bellGain.gain.setValueAtTime(0.025, now);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.11, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec * 1.1);
+
+      osc.connect(gain);
+      bell.connect(bellGain);
+      bellGain.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      osc.start(now);
+      bell.start(now);
+      osc.stop(now + durationSec * 1.15);
+      bell.stop(now + durationSec * 1.15);
+    }
+
+    function scheduleJingleStep() {
+      if (!isPlayingMusic) return;
+      const [midi, beats] = jingleBells[stepIndex % jingleBells.length];
+      const beatSec = 60 / 136;
+      playJingleNote(midi, beats * beatSec);
+      stepIndex++;
+      musicTimer = setTimeout(scheduleJingleStep, beats * beatSec * 1000);
+    }
+
+    musicBtn.addEventListener('click', async () => {
+      if (!isPlayingMusic) {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === 'suspended') {
+          await audioCtx.resume();
+        }
+        isPlayingMusic = true;
+        musicBtn.classList.add('active');
+        musicBtn.textContent = '⏹ ジングルベル: 停止';
+        scheduleJingleStep();
+      } else {
+        isPlayingMusic = false;
+        clearTimeout(musicTimer);
+        musicTimer = null;
+        musicBtn.classList.remove('active');
+        musicBtn.textContent = '🎵 ジングルベル: 再生';
+      }
     });
   </script>
 
