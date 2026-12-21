@@ -32,7 +32,7 @@
       -webkit-user-select: none;
     }
 
-    /* 雪・雪玉・氷上パック・振り子ベル用キャンバス */
+    /* 雪・雪玉・氷上パック用キャンバス */
     #snow-canvas {
       position: fixed;
       inset: 0;
@@ -47,7 +47,7 @@
       cursor: crosshair;
     }
 
-    /* 冬の物理遊びコントロール */
+    /* 冬の物理遊び＆BGMコントロール */
     .snow-controls {
       position: fixed;
       bottom: 20px;
@@ -88,14 +88,15 @@
       border-color: #ffffff;
       box-shadow: 0 0 15px rgba(56, 189, 248, 0.65);
     }
-    .snow-btn.bell-btn {
-      background: linear-gradient(135deg, #b45309, #92400e);
+    .snow-btn.music-btn {
+      background: linear-gradient(135deg, #312e81, #1e1b4b);
       border-color: #fde68a;
     }
-    .snow-btn.bell-btn.active {
-      background: linear-gradient(135deg, #d97706, #f59e0b);
+    .snow-btn.music-btn.active {
+      background: linear-gradient(135deg, #ca8a04, #eab308);
+      color: #111827;
       border-color: #ffffff;
-      box-shadow: 0 0 15px rgba(251, 191, 36, 0.7);
+      box-shadow: 0 0 15px rgba(250, 204, 21, 0.7);
     }
     .snow-btn.clear-btn {
       background: #1f2937;
@@ -363,8 +364,11 @@
     <button id="clear-play-btn" class="snow-btn clear-btn" type="button">🧹 クリア</button>
     <button id="throw-mode-btn" class="snow-btn" type="button">⛄ 雪投げ: OFF</button>
     <button id="puck-mode-btn" class="snow-btn puck-btn" type="button">🧊 氷上パック: OFF</button>
-    <button id="bell-mode-btn" class="snow-btn bell-btn" type="button">🔔 振り子ベル: OFF</button>
+    <button id="music-btn" class="snow-btn music-btn" type="button">🎵 戦メリ: 再生</button>
   </div>
+
+  <!-- GitHubリポジトリに配置したMP3（JSでencodeURI適用） -->
+  <audio id="bgm-audio" preload="none" loop></audio>
 
   <header>
     <div class="logo">🎄 サイト</div>
@@ -483,18 +487,22 @@
     const ctx = canvas.getContext('2d');
     const throwBtn = document.getElementById('throw-mode-btn');
     const puckBtn = document.getElementById('puck-mode-btn');
-    const bellBtn = document.getElementById('bell-mode-btn');
     const clearBtn = document.getElementById('clear-play-btn');
+    const musicBtn = document.getElementById('music-btn');
+    const bgmAudio = document.getElementById('bgm-audio');
+
+    // GitHubリポジトリ内のMP3パス（サブフォルダなら "audio/..." に変更）
+    const BGM_FILE = '戦場のメリークリスマスピアノ坂本龍一映画「戦場のメリークリスマス」より.mp3';
+    bgmAudio.src = encodeURI(BGM_FILE);
 
     let width = canvas.width = window.innerWidth;
     let height = canvas.height = window.innerHeight;
-    let mode = 'none'; // 'none' | 'throw' | 'puck' | 'bell'
+    let mode = 'none'; // 'none' | 'throw' | 'puck'
     let shakeTime = 0;
 
     window.addEventListener('resize', () => {
       width = canvas.width = window.innerWidth;
       height = canvas.height = window.innerHeight;
-      layoutBells();
     });
 
     const flakes = Array.from({ length: 50 }, () => ({
@@ -510,45 +518,14 @@
     const particles = [];
     const aim = { active: false, startX: 0, startY: 0, currX: 0, currY: 0 };
 
-    // 振り子オーナメント（ベル）
-    const bells = [];
-    let draggedBell = null;
-
-    function layoutBells() {
-      const count = 5;
-      bells.length = 0;
-      for (let i = 0; i < count; i++) {
-        const anchorX = (width / (count + 1)) * (i + 1);
-        bells.push({
-          anchorX,
-          anchorY: 74,
-          length: 115 + (i % 2) * 35,
-          angle: (i - 2) * 0.08,
-          aVel: 0,
-          r: 22
-        });
-      }
-    }
-    layoutBells();
-
-    function getBellPos(b) {
-      return {
-        x: b.anchorX + Math.sin(b.angle) * b.length,
-        y: b.anchorY + Math.cos(b.angle) * b.length
-      };
-    }
-
     function syncModeUI() {
       document.body.classList.toggle('play-active', mode !== 'none');
       throwBtn.classList.toggle('active', mode === 'throw');
       puckBtn.classList.toggle('active', mode === 'puck');
-      bellBtn.classList.toggle('active', mode === 'bell');
       clearBtn.classList.toggle('show', mode !== 'none');
       throwBtn.textContent = mode === 'throw' ? '⛄ 雪投げ: ON' : '⛄ 雪投げ: OFF';
       puckBtn.textContent = mode === 'puck' ? '🧊 氷上パック: ON' : '🧊 氷上パック: OFF';
-      bellBtn.textContent = mode === 'bell' ? '🔔 振り子ベル: ON' : '🔔 振り子ベル: OFF';
       aim.active = false;
-      draggedBell = null;
     }
 
     throwBtn.addEventListener('click', () => {
@@ -561,63 +538,26 @@
       syncModeUI();
     });
 
-    bellBtn.addEventListener('click', () => {
-      mode = mode === 'bell' ? 'none' : 'bell';
-      syncModeUI();
-    });
-
     clearBtn.addEventListener('click', () => {
       snowballs.length = 0;
       pucks.length = 0;
       particles.length = 0;
-      layoutBells();
     });
 
     canvas.addEventListener('pointerdown', (e) => {
       if (mode === 'none') return;
-
-      if (mode === 'bell') {
-        for (const b of bells) {
-          const pos = getBellPos(b);
-          if (Math.hypot(e.clientX - pos.x, e.clientY - pos.y) <= b.r + 18) {
-            draggedBell = b;
-            return;
-          }
-        }
-        // ベル以外をクリックしたら一番近いベルを少し揺らす
-        const nearest = bells.reduce((best, b) =>
-          Math.hypot(e.clientX - b.anchorX, e.clientY - b.anchorY) <
-          Math.hypot(e.clientX - best.anchorX, e.clientY - best.anchorY) ? b : best
-        );
-        nearest.aVel += (e.clientX < nearest.anchorX ? 0.14 : -0.14);
-        burstSnow(e.clientX, e.clientY, 10, '253, 224, 71');
-        return;
-      }
-
       aim.active = true;
       aim.startX = aim.currX = e.clientX;
       aim.startY = aim.currY = e.clientY;
     });
 
     window.addEventListener('pointermove', (e) => {
-      if (draggedBell) {
-        const dx = e.clientX - draggedBell.anchorX;
-        const dy = Math.max(20, e.clientY - draggedBell.anchorY);
-        draggedBell.angle = Math.max(-1.25, Math.min(1.25, Math.atan2(dx, dy)));
-        draggedBell.aVel = 0;
-        return;
-      }
       if (!aim.active) return;
       aim.currX = e.clientX;
       aim.currY = e.clientY;
     });
 
     window.addEventListener('pointerup', () => {
-      if (draggedBell) {
-        draggedBell.aVel = -draggedBell.angle * 0.08;
-        draggedBell = null;
-        return;
-      }
       if (!aim.active) return;
       aim.active = false;
 
@@ -688,52 +628,8 @@
         ctx.fill();
       }
 
-      // 振り子ベル更新＆描画（ベルモードONまたは揺れてる間）
-      const anyBellMoving = bells.some(b => Math.abs(b.aVel) > 0.001 || Math.abs(b.angle) > 0.005);
-      if (mode === 'bell' || anyBellMoving || draggedBell) {
-        for (const b of bells) {
-          if (b !== draggedBell) {
-            const gravity = 0.0032;
-            const accel = -(gravity / (b.length / 100)) * Math.sin(b.angle);
-            b.aVel = (b.aVel + accel) * 0.992;
-            b.angle += b.aVel;
-          }
-          const pos = getBellPos(b);
-
-          // 紐
-          ctx.strokeStyle = '#fde68a';
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.moveTo(b.anchorX, b.anchorY);
-          ctx.lineTo(pos.x, pos.y);
-          ctx.stroke();
-
-          // ベル本体
-          ctx.save();
-          ctx.translate(pos.x, pos.y);
-          ctx.rotate(-b.angle);
-          ctx.fillStyle = '#f59e0b';
-          ctx.strokeStyle = '#fef08a';
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.arc(0, 0, b.r, Math.PI, 0);
-          ctx.lineTo(b.r + 4, b.r * 0.65);
-          ctx.lineTo(-b.r - 4, b.r * 0.65);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-
-          // 舌（リンリン部分）
-          ctx.fillStyle = '#dc2626';
-          ctx.beginPath();
-          ctx.arc(0, b.r * 0.72, 5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-        }
-      }
-
       // 狙い線
-      if ((mode === 'throw' || mode === 'puck') && aim.active) {
+      if (mode !== 'none' && aim.active) {
         const dx = aim.startX - aim.currX;
         const dy = aim.startY - aim.currY;
         ctx.save();
@@ -747,25 +643,13 @@
         ctx.restore();
       }
 
-      // 雪玉（重力あり＋ベルに当たると揺れる）
+      // 雪玉（重力あり）
       for (let i = snowballs.length - 1; i >= 0; i--) {
         const b = snowballs[i];
         b.vy += 0.45;
         b.x += b.vx;
         b.y += b.vy;
         b.rot += b.vRot;
-
-        let hitBell = false;
-        for (const bell of bells) {
-          const pos = getBellPos(bell);
-          if (Math.hypot(b.x - pos.x, b.y - pos.y) < b.r + bell.r) {
-            bell.aVel += (b.vx * 0.015) || 0.16;
-            burstSnow(b.x, b.y, 16, '254, 240, 138');
-            hitBell = true;
-            break;
-          }
-        }
-        if (hitBell) { snowballs.splice(i, 1); continue; }
 
         ctx.save();
         ctx.translate(b.x, b.y);
@@ -809,49 +693,4 @@
             const ny = dy / dist;
             const overlap = (minDist - dist) * 0.5;
             p.x -= nx * overlap; p.y -= ny * overlap;
-            q.x += nx * overlap; q.y += ny * overlap;
-            const dvx = q.vx - p.vx;
-            const dvy = q.vy - p.vy;
-            const impulse = dvx * nx + dvy * ny;
-            if (impulse < 0) {
-              p.vx += impulse * nx * 0.92;
-              p.vy += impulse * ny * 0.92;
-              q.vx -= impulse * nx * 0.92;
-              q.vy -= impulse * ny * 0.92;
-            }
-          }
-        }
-
-        ctx.save();
-        ctx.fillStyle = p.color;
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // パーティクル
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const pt = particles[i];
-        pt.vy += 0.22;
-        pt.x += pt.vx;
-        pt.y += pt.vy;
-        pt.alpha -= 0.03;
-        if (pt.alpha <= 0) { particles.splice(i, 1); continue; }
-        ctx.fillStyle = `rgba(${pt.color}, ${pt.alpha})`;
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      ctx.restore();
-      requestAnimationFrame(loop);
-    }
-    loop();
-  </script>
-
-</body>
-</html>
+            q.x += nx * overlap; q.y += ny * overlap
