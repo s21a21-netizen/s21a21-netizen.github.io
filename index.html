@@ -367,8 +367,8 @@
     <button id="music-btn" class="snow-btn music-btn" type="button">🎵 戦メリ: 再生</button>
   </div>
 
-  <!-- GitHubリポジトリに配置したMP3（JSでencodeURI適用） -->
-  <audio id="bgm-audio" preload="none" loop></audio>
+  <!-- GitHubリポジトリに配置したMP3 -->
+  <audio id="bgm-audio" src="snml.mp3" preload="none" loop></audio>
 
   <header>
     <div class="logo">🎄 サイト</div>
@@ -491,8 +491,8 @@
     const musicBtn = document.getElementById('music-btn');
     const bgmAudio = document.getElementById('bgm-audio');
 
-    // GitHubリポジトリ内のMP3パス（サブフォルダなら "audio/..." に変更）
-    const BGM_FILE = '戦場のメリークリスマスピアノ坂本龍一映画「戦場のメリークリスマス」より.mp3';
+    // GitHubリポジトリ内のMP3パス（サブフォルダなら "audio/snml.mp3" に変更）
+    const BGM_FILE = 'snml.mp3';
     bgmAudio.src = encodeURI(BGM_FILE);
 
     let width = canvas.width = window.innerWidth;
@@ -693,4 +693,74 @@
             const ny = dy / dist;
             const overlap = (minDist - dist) * 0.5;
             p.x -= nx * overlap; p.y -= ny * overlap;
-            q.x += nx * overlap; q.y += ny * overlap
+            q.x += nx * overlap; q.y += ny * overlap;
+            const dvx = q.vx - p.vx;
+            const dvy = q.vy - p.vy;
+            const impulse = dvx * nx + dvy * ny;
+            if (impulse < 0) {
+              p.vx += impulse * nx * 0.92;
+              p.vy += impulse * ny * 0.92;
+              q.vx -= impulse * nx * 0.92;
+              q.vy -= impulse * ny * 0.92;
+            }
+          }
+        }
+
+        ctx.save();
+        ctx.fillStyle = p.color;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // パーティクル
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.vy += 0.22;
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.alpha -= 0.03;
+        if (pt.alpha <= 0) { particles.splice(i, 1); continue; }
+        ctx.fillStyle = `rgba(${pt.color}, ${pt.alpha})`;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+      requestAnimationFrame(loop);
+    }
+    loop();
+
+    // =========================================================
+    // ★ GitHub配置MP3再生コントロール（snml.mp3）
+    // =========================================================
+    musicBtn.addEventListener('click', async () => {
+      if (bgmAudio.paused) {
+        try {
+          await bgmAudio.play();
+          musicBtn.classList.add('active');
+          musicBtn.textContent = '⏹ 戦メリ: 停止';
+        } catch (err) {
+          console.error('MP3再生に失敗しました:', err);
+          musicBtn.textContent = '⚠️ MP3確認';
+        }
+      } else {
+        bgmAudio.pause();
+        musicBtn.classList.remove('active');
+        musicBtn.textContent = '🎵 戦メリ: 再生';
+      }
+    });
+
+    bgmAudio.addEventListener('error', () => {
+      musicBtn.classList.remove('active');
+      musicBtn.textContent = '⚠️ MP3未配置';
+    });
+  </script>
+
+</body>
+</html>
