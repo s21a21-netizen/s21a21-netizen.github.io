@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>カセットテープの仕組み</title>
+<style>
+:root{--bg:#141021;--panel:#241a3d;--ink:#fff7ed;--muted:#cdbfe8;--pink:#ff5d8f;--blue:#38bdf8;--yellow:#facc15;--green:#34d399}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;color:var(--ink);
+background:radial-gradient(circle at 15% 0,#43306e 0,transparent 42%),radial-gradient(circle at 90% 10%,#5b2140 0,transparent 38%),var(--bg);
+padding:28px 16px 48px}
+main{max-width:920px;margin:0 auto}
+h1{text-align:center;font-size:clamp(2rem,7vw,4rem);margin:10px 0 6px;text-shadow:4px 4px 0 #7c2d5e,-3px -3px 0 #155e75}
+.sub{text-align:center;color:var(--muted);margin-bottom:24px}
+.panel{background:rgba(36,26,61,.94);border:1px solid rgba(255,255,255,.15);border-radius:26px;padding:20px;box-shadow:0 20px 55px rgba(0,0,0,.38)}
+.cassette{background:linear-gradient(160deg,#3b2a63,#1e1738);border:3px solid rgba(255,255,255,.18);border-radius:28px;padding:22px;position:relative;overflow:hidden}
+.label{background:linear-gradient(90deg,var(--pink),#fb923c,var(--yellow));color:#2b1020;border-radius:16px;padding:12px 16px;font-weight:900;text-align:center;letter-spacing:.08em}
+.window{margin:22px auto 8px;max-width:620px;background:#120d22;border:2px solid rgba(255,255,255,.2);border-radius:999px;padding:18px 34px;display:flex;justify-content:space-between;align-items:center;position:relative}
+.tape-line{position:absolute;left:90px;right:90px;top:50%;height:10px;transform:translateY(-50%);background:repeating-linear-gradient(90deg,#92400e 0 14px,#f59e0b 14px 18px,#78350f 18px 32px);border-radius:99px;opacity:.95}
+.reel{width:112px;height:112px;border-radius:50%;background:radial-gradient(circle,#fff 0 16%,#ddd6fe 17% 30%,#2a2145 31% 100%);position:relative;z-index:1;box-shadow:inset 0 0 0 8px rgba(255,255,255,.12)}
+.reel::before,.reel::after{content:"";position:absolute;inset:18px;border-radius:50%;background:repeating-conic-gradient(#f8fafc 0 18deg,transparent 18deg 60deg);opacity:.9}
+.reel::after{inset:42px;background:#1e1738}
+.head{text-align:center;margin-top:14px;color:var(--muted)}
+.head b{color:var(--blue)}
+.controls{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:20px 0}
+button{font:inherit;font-weight:900;border:0;border-radius:999px;padding:13px 24px;cursor:pointer;color:#22102b;background:var(--yellow)}
+button.secondary{background:var(--blue)}button.pink{background:var(--pink);color:white}
+button:active{transform:translateY(2px)}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:18px}
+.card{background:rgba(255,255,255,.07);border:2px solid transparent;border-radius:18px;padding:16px;min-height:150px;transition:.25s}
+.card.active{border-color:var(--yellow);background:rgba(250,204,21,.14);transform:translateY(-4px)}
+.num{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--pink);font-weight:900;margin-bottom:10px}
+.card h2{font-size:1.05rem;margin:0 0 8px}.card p{margin:0;color:var(--muted);line-height:1.65}
+canvas{width:100%;height:110px;display:block;background:#120d22;border-radius:18px;margin-top:18px}
+.speaker{text-align:center;font-size:3rem;margin-top:10px}
+.speaker.pulse{animation:pulse .45s infinite alternate}
+@keyframes pulse{from{transform:scale(1)}to{transform:scale(1.13) rotate(-2deg)}}
+footer{text-align:center;color:var(--muted);margin-top:20px;line-height:1.7}
+@media(max-width:680px){.flow{grid-template-columns:1fr 1fr}.reel{width:82px;height:82px}.window{padding:14px 20px}.tape-line{left:62px;right:62px}}
+</style>
+</head>
+<body>
+<main>
+<h1>カセットテープの仕組み</h1>
+<div class="sub">テープ → 磁石 → ヘッド → スピーカー → 音！</div>
+<section class="panel">
+  <div class="cassette">
+    <div class="label">SIDE A ・ ゆきのミックステープ</div>
+    <div class="window"><div class="tape-line"></div><div class="reel" id="reelL"></div><div class="reel" id="reelR"></div></div>
+    <div class="head">下の真ん中にある <b>再生ヘッド</b> が、テープを読み取るよ</div>
+  </div>
+  <div class="controls">
+    <button id="play">▶ 再生</button>
+    <button id="rewind" class="secondary">⏪ 巻き戻し</button>
+    <button id="stop" class="pink">■ 停止</button>
+  </div>
+  <canvas id="wave" width="900" height="220"></canvas>
+  <div class="speaker" id="speaker">🔊</div>
+  <div class="flow">
+    <article class="card"><span class="num">1</span><h2>テープが進む</h2><p>茶色いテープが、2つのリールの間をゆっくり進むよ。</p></article>
+    <article class="card"><span class="num">2</span><h2>磁石の並び</h2><p>音は、テープ表面の小さな磁石の並びとして記録されてる。</p></article>
+    <article class="card"><span class="num">3</span><h2>ヘッドが読む</h2><p>再生ヘッドが磁石の並びを読み取って、電気信号に変える。</p></article>
+    <article class="card"><span class="num">4</span><h2>音になる</h2><p>信号がスピーカーを震わせて、耳に聞こえる音になる！</p></article>
+  </div>
+</section>
+<footer>再生ボタンを押すと、リールと波形が動き出すよ。音も出るから音量に気をつけてね。</footer>
+</main>
+<script>
+const reelL=document.getElementById('reelL'),reelR=document.getElementById('reelR');
+const speaker=document.getElementById('speaker'),cards=[...document.querySelectorAll('.card')];
+const canvas=document.getElementById('wave'),g=canvas.getContext('2d');
+let mode='stop',angle=0,phase=0,stepTimer=null,step=0,ctx,master,noteTimer=null,noteIndex=0;
+const notes=[261.63,329.63,392,523.25,392,329.63,293.66,392];
+
+function setStep(i){cards.forEach((c,j)=>c.classList.toggle('active',j===i));}
+function drawWave(){
+  g.clearRect(0,0,canvas.width,canvas.height);
+  g.lineWidth=6;g.strokeStyle=mode==='rewind'?'#38bdf8':'#facc15';g.beginPath();
+  for(let x=0;x<canvas.width;x+=4){
+    const amp=mode==='stop'?4:(mode==='rewind'?18:52);
+    const y=110+Math.sin(x*.035+phase)*amp*Math.sin(x*.006+phase*.4);
+    x===0?g.moveTo(x,y):g.lineTo(x,y);
+  }
+  g.stroke();
+}
+function tick(){
+  if(mode==='play')angle+=2.2;
+  if(mode==='rewind')angle-=16;
+  phase+=mode==='stop'?.015:.16;
+  reelL.style.transform=`rotate(${angle}deg)`;
+  reelR.style.transform=`rotate(${angle*.82}deg)`;
+  drawWave();requestAnimationFrame(tick);
+}
+function audio(){
+  if(ctx){ctx.resume();return;}
+  ctx=new(window.AudioContext||window.webkitAudioContext)();
+  const shelf=ctx.createBiquadFilter();shelf.type='lowshelf';shelf.frequency.value=180;shelf.gain.value=7;
+  master=ctx.createGain();master.gain.value=.16;master.connect(shelf);shelf.connect(ctx.destination);
+}
+function tone(freq,dur=.22,type='square',vol=.5){
+  const t=ctx.currentTime,o=ctx.createOscillator(),gain=ctx.createGain();
+  o.type=type;o.frequency.value=freq;
+  gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(vol,t+.01);
+  gain.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(gain);gain.connect(master);o.start(t);o.stop(t+dur+.03);
+}
+function startNotes(){
+  stopNotes();
+  noteTimer=setInterval(()=>{
+    tone(notes[noteIndex%notes.length]);
+    if(noteIndex%2===0)tone(notes[noteIndex%notes.length]/2,.3,'sawtooth',.28);
+    noteIndex++;
+  },260);
+}
+function stopNotes(){if(noteTimer)clearInterval(noteTimer);noteTimer=null;}
+function setMode(next){
+  mode=next;
+  speaker.classList.toggle('pulse',mode==='play');
+  if(stepTimer)clearInterval(stepTimer);
+  if(mode==='play'){
+    audio();startNotes();setStep(step);
+    stepTimer=setInterval(()=>{step=(step+1)%4;setStep(step);},1100);
+  }else{
+    stopNotes();
+    if(mode==='rewind'){audio();tone(880,.5,'sawtooth',.12);setStep(0);}
+    else setStep(-1);
+  }
+}
+document.getElementById('play').onclick=()=>setMode('play');
+document.getElementById('rewind').onclick=()=>setMode('rewind');
+document.getElementById('stop').onclick=()=>setMode('stop');
+cards.forEach((c,i)=>c.onclick=()=>setStep(i));
+setStep(0);tick();
+</script>
+</body>
+</html>
